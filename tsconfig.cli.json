@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./dist/cli",
+    "rootDir": "./",
+    "declaration": false,
+    "incremental": false,
+    "sourceMap": false
+  },
+  "include": ["prisma/seed.ts", "scripts/set-user-role.ts"],
+  "exclude": ["node_modules", "dist"]
+}

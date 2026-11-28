@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, testes e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sinapse
+          POSTGRES_PASSWORD: sinapse
+          POSTGRES_DB: sinapse
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U sinapse -d sinapse"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mailpit:
+        image: axllent/mailpit:latest
+        ports: ['1025:1025']
+
+    # Valores so de teste (nada aqui e segredo de producao).
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://sinapse:sinapse@localhost:5432/sinapse
+      REDIS_URL: redis://localhost:6379
+      SMTP_URL: smtp://localhost:1025
+      JWT_ACCESS_SECRET: ci-jwt-secret-ci-jwt-secret-ci-jwt-secret
+      BILLING_PROVIDER: fake
+      BILLING_WEBHOOK_SECRET: ci-webhook-secret-ci-webhook-secret-ci
+      BILLING_PRICE_MONTHLY_CENTS: '2990'
+      BILLING_PRICE_YEARLY_CENTS: '29900'
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Versao do pnpm vem do "packageManager" do package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm prisma generate
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+
+      - name: Banco de teste (migrations e seed)
+        run: pnpm release
+
+      - run: pnpm test:e2e
+
+  docker:
+    name: Imagem Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      # So confere que a imagem compila; publicar fica para quando a hospedagem for escolhida.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          tags: sinapse-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -73,13 +73,60 @@ pnpm test                   # unitários
 pnpm test:e2e               # e2e (veja abaixo)
 pnpm prisma migrate dev     # nova migration em desenvolvimento
 pnpm prisma migrate deploy  # aplica as migrations em produção
+pnpm release                # migrations + seed (o que roda antes de cada deploy; precisa do build)
 pnpm prisma studio          # navegar no banco
 pnpm users:set-role <email> <USER|ADMIN|SUPER_ADMIN>   # ADMIN e SUPER_ADMIN têm acesso vitalício
+pnpm users:set-role:prod <email> <papel>               # o mesmo, compilado (sem ts-node), para produção
 pnpm billing:simulate <email> <aprovado|recusado|cancelado|teste-terminado> [--plano mensal|anual] [--dias-atras N]
                             # só em dev, com a API rodando: evento assinado do provedor de teste
 ```
 
 **Testes e2e:** sobem a API inteira contra o banco do `DATABASE_URL` e o Redis do `.env` (os do `docker compose`). Cada teste cria contas próprias (`...@test.sinapse.local`) e apaga tudo no fim. Rode com o banco migrado e o seed aplicado.
+
+## Produção
+
+**Imagem:** o `Dockerfile` gera a imagem da API (Node 24, só dependências de produção, usuário `node`, healthcheck em `/v1/health`). A mesma imagem roda o servidor e a etapa de release.
+
+```bash
+docker build -t sinapse-api .
+docker run --env-file .env.production -p 3333:3333 sinapse-api
+```
+
+**O que precisa existir antes:**
+
+- Postgres 16+ gerenciado, com backup automático.
+- Redis 7 para as filas, com `maxmemory-policy noeviction` (o BullMQ perde jobs se o Redis apagar chaves para liberar memória).
+- Bucket S3/R2 **privado** (veja "Arquivos" acima).
+- SMTP transacional (Resend, SES, Postmark…), com SPF, DKIM e DMARC no domínio do `MAIL_FROM`.
+- Front e API no mesmo domínio pai, por exemplo `sinapse.app` e `api.sinapse.app` (os cookies são do domínio pai).
+
+**Antes de cada deploy** (a etapa de release ou pre-deploy da plataforma, na imagem nova):
+
+```bash
+node_modules/.bin/prisma migrate deploy && node dist/cli/prisma/seed.js
+```
+
+O seed só faz upsert do curso e das matérias, então pode rodar todo deploy.
+
+**Variáveis em produção** (as demais como na tabela acima):
+
+| Variável | Valor |
+| --- | --- |
+| `NODE_ENV` | `production` (liga o `Secure` dos cookies e exige `STORAGE_PUBLIC_URL`) |
+| `WEB_URL` | Origem exata do front, ex. `https://sinapse.app` |
+| `COOKIE_DOMAIN` | O domínio pai, ex. `sinapse.app` |
+| `TRUST_PROXY` | Quantos proxies ficam na frente (normalmente `1`, o load balancer da plataforma) |
+| `JWT_ACCESS_SECRET`, `BILLING_WEBHOOK_SECRET` | Novos, gerados com `openssl rand -hex 32` (nunca os de desenvolvimento) |
+| `STORAGE_DRIVER` e `STORAGE_*` | `s3`, com o bucket privado |
+| `STORAGE_PUBLIC_URL` | `https://api.sinapse.app/uploads` |
+| `SMTP_URL`, `MAIL_FROM` | Do provedor de email |
+| `BILLING_PRICE_*` | Preços reais. `BILLING_PROVIDER=fake` não cobra ninguém: só lance com o gateway de verdade |
+
+**Escala:** as filas (`imports` e `mail`) rodam no mesmo processo da API. Com várias instâncias, elas dividem os jobs pelo Redis; com `STORAGE_DRIVER=s3` nada fica no disco da máquina. No deploy a plataforma manda SIGTERM e a API fecha filas, banco e storage antes de sair.
+
+**Conta de admin:** com a imagem e as variáveis de produção, `node dist/cli/scripts/set-user-role.js <email> ADMIN`.
+
+**CI:** `.github/workflows/ci.yml` roda lint, testes unitários, build, migrations + seed e e2e (com Postgres, Redis e Mailpit) e compila a imagem Docker, sem publicar.
 
 ## Contrato com o front
 

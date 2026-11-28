@@ -53,6 +53,8 @@ prisma/
 prisma.config.ts
 test/                     e2e
 docker-compose.yml        postgres, redis, mailpit
+Dockerfile                imagem de producao (servidor e release)
+.github/workflows/ci.yml  lint, testes, build, e2e e imagem
 ```
 
 ## Convenções
@@ -105,6 +107,7 @@ pnpm lint
 pnpm test                   # unitários
 pnpm test:e2e               # e2e
 pnpm users:set-role <email> <USER|ADMIN|SUPER_ADMIN>   # papel da conta (ADMIN e SUPER_ADMIN: acesso vitalício)
+pnpm release                # migrations + seed, a etapa antes de cada deploy (Dockerfile e README, "Produção")
 pnpm billing:simulate <email> <aprovado|recusado|cancelado|teste-terminado> [--plano mensal|anual] [--dias-atras N]
                             # só em dev, com a API rodando: evento assinado do provedor de teste
 ```
