@@ -106,7 +106,7 @@ docker run --env-file .env.production -p 3333:3333 sinapse-api
 node_modules/.bin/prisma migrate deploy && node dist/cli/prisma/seed.js
 ```
 
-O seed só faz upsert do curso e das matérias, então pode rodar todo deploy.
+O seed só faz upsert do curso e das matérias, então pode rodar todo deploy. Sem etapa de release na plataforma e com **uma** instância só, use `RUN_MIGRATIONS_ON_START=true`: o container (`docker/start.sh`) roda os dois comandos antes de subir o servidor.
 
 **Variáveis em produção** (as demais como na tabela acima):
 
@@ -115,18 +115,48 @@ O seed só faz upsert do curso e das matérias, então pode rodar todo deploy.
 | `NODE_ENV` | `production` (liga o `Secure` dos cookies e exige `STORAGE_PUBLIC_URL`) |
 | `WEB_URL` | Origem exata do front, ex. `https://sinapse.app` |
 | `COOKIE_DOMAIN` | O domínio pai, ex. `sinapse.app` |
-| `TRUST_PROXY` | Quantos proxies ficam na frente (normalmente `1`, o load balancer da plataforma) |
+| `TRUST_PROXY` | Quantos proxies ficam na frente (normalmente `1`, o load balancer da plataforma). Confira no log: o campo `clientIp` de cada requisição tem que ser o IP de quem acessou, não o do proxy |
 | `JWT_ACCESS_SECRET`, `BILLING_WEBHOOK_SECRET` | Novos, gerados com `openssl rand -hex 32` (nunca os de desenvolvimento) |
 | `STORAGE_DRIVER` e `STORAGE_*` | `s3`, com o bucket privado |
 | `STORAGE_PUBLIC_URL` | `https://api.sinapse.app/uploads` |
-| `SMTP_URL`, `MAIL_FROM` | Do provedor de email |
+| `SMTP_URL`, `MAIL_FROM` | Do provedor de email. A API não sobe em produção com o remetente de exemplo nem com SMTP em `localhost` |
+| `REDIS_URL` | `rediss://...` (com TLS) nos gerenciados, como a Upstash |
+| `RUN_MIGRATIONS_ON_START` | `true` só sem etapa de release e com uma instância (veja acima) |
 | `BILLING_PRICE_*` | Preços reais. `BILLING_PROVIDER=fake` não cobra ninguém: só lance com o gateway de verdade |
+
+**Filas e Redis cobrado por comando:** parados, os workers só consultam o Redis a cada 5 min e conferem jobs travados a cada 10 min (`src/common/queue/worker-options.ts`); um job novo continua sendo pego na hora. A limpeza das importações expiradas roda num timer da própria API (1 min depois de subir e depois de hora em hora), e não como job agendado do BullMQ, que obrigaria o worker a consultar o Redis a cada 10 s. Medido com a API ligada o mês inteiro e sem uso: perto de 150 mil comandos por mês, contando os de dentro dos scripts do BullMQ (a Upstash cobra cada um). Antes passava de 6 milhões.
 
 **Escala:** as filas (`imports` e `mail`) rodam no mesmo processo da API. Com várias instâncias, elas dividem os jobs pelo Redis; com `STORAGE_DRIVER=s3` nada fica no disco da máquina. No deploy a plataforma manda SIGTERM e a API fecha filas, banco e storage antes de sair.
 
 **Conta de admin:** com a imagem e as variáveis de produção, `node dist/cli/scripts/set-user-role.js <email> ADMIN`.
 
 **CI:** `.github/workflows/ci.yml` roda lint, testes unitários, build, migrations + seed e e2e (com Postgres, Redis e Mailpit) e compila a imagem Docker, sem publicar.
+
+### Deploy gratuito (até umas 10 pessoas)
+
+Tudo no leste dos EUA (Ohio), perto um do outro; para quem está no Brasil ou na Argentina, cada ida e volta leva por volta de 120–160 ms. O web fica na Netlify (README do `sinapse-web`, seção "Deploy").
+
+| Peça | Serviço (plano grátis) | Região |
+| --- | --- | --- |
+| API | Render, Web Service com Docker, instância Free | Ohio |
+| Postgres | Neon | AWS `us-east-2` (Ohio) |
+| Redis | Upstash | `us-east-2` ou a mais próxima de Ohio |
+| Arquivos | Cloudflare R2 | automática |
+| Email | Resend | — |
+
+Precisa de um domínio próprio: o web em `<dominio>` e a API em `api.<dominio>` (os cookies de login são do domínio pai, e o Resend só envia de um domínio verificado). DNS no Cloudflare.
+
+1. **Neon:** crie o projeto em AWS `us-east-2` e copie a connection string **direta** (sem `-pooler` no host), com `sslmode=require`. Ela vira o `DATABASE_URL`.
+2. **Upstash:** crie um banco Redis e deixe o **eviction desligado** (o BullMQ exige que o Redis nunca apague chaves). Copie a URL `rediss://default:<senha>@<host>:6379` para o `REDIS_URL`.
+3. **Cloudflare R2:** crie um bucket (sem acesso público) e um token de API "Object Read & Write" só para ele. `STORAGE_DRIVER=s3`, `STORAGE_BUCKET`, `STORAGE_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com`, `STORAGE_REGION=auto`, `STORAGE_ACCESS_KEY` e `STORAGE_SECRET_KEY` do token.
+4. **Resend:** adicione o domínio e crie no Cloudflare os registros DNS que ele pedir (SPF e DKIM). Crie uma chave de API. `SMTP_URL=smtps://resend:<chave>@smtp.resend.com:2465` (o plano grátis do Render bloqueia as portas 25, 465 e 587; a 2465 é do próprio Resend). `MAIL_FROM="Sinapse <nao-responda@<dominio>>"`.
+5. **Render:** New > Web Service > o repositório `sinapse-api`, runtime Docker, região Ohio, instância Free. Health check path `/v1/health`. Variáveis: as da tabela de produção acima, mais `RUN_MIGRATIONS_ON_START=true`, `WEB_URL=https://<dominio>`, `COOKIE_DOMAIN=<dominio>`, `STORAGE_PUBLIC_URL=https://api.<dominio>/uploads`, `TRUST_PROXY=1` e segredos novos (`openssl rand -hex 32`). Em Settings > Custom Domains, adicione `api.<dominio>` e crie o CNAME no Cloudflare (nuvem cinza, só DNS).
+6. **Conferir:** `https://api.<dominio>/v1/health`; criar conta e entrar pelo web (os dois cookies chegam com `Secure`); trocar a foto; importar um PDF; pedir "Esqueci a senha" e ver o email chegar. Nos logs do Render, o `clientIp` tem que ser o seu IP; se for sempre o mesmo IP de outra rede, ajuste o `TRUST_PROXY`.
+7. **Na primeira semana:** no painel do Neon, veja se o banco desliga quando ninguém usa (o grátis tem 100 horas de processamento por mês). Na Upstash, acompanhe os comandos do mês (limite de 500 mil).
+
+**Como o plano grátis se comporta:** o Render desliga a API depois de 15 min sem acesso e leva cerca de 1 min para voltar no próximo acesso; o Neon também dorme depois de 5 min. Um monitor externo chamando `/v1/health` a cada 5 min mantém a API acordada (as 750 horas grátis cobrem o mês inteiro); confira nos termos do Render antes. Com 0,1 vCPU, login e importação de PDFs grandes ficam mais lentos.
+
+**Testadores:** o teste grátis acaba em `BILLING_TRIAL_DAYS` (7 dias) e, como o pagamento ainda é o provedor de teste, ninguém consegue assinar. Para um beta, use `BILLING_TRIAL_DAYS=90` ou dê acesso vitalício a cada pessoa, rodando no seu computador com o `DATABASE_URL` do Neon: `pnpm users:set-role <email> ADMIN`.
 
 ## Contrato com o front
 

@@ -1,11 +1,13 @@
 import { Logger } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
+import { IDLE_FRIENDLY_WORKER_OPTIONS } from '../../common/queue/worker-options';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { ImportStatus } from '../../generated/prisma/enums';
 import { extractText, type SupportedMime } from './extract/text-extractors';
 import { PatternPairExtractor } from './extract/pattern-pair-extractor';
+import { ImportsCleanupService } from './imports-cleanup.service';
 import {
   IMPORTS_QUEUE,
   type ExtractJobData,
@@ -13,9 +15,7 @@ import {
   type ImportsJobName,
 } from './imports.types';
 
-const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
-
-@Processor(IMPORTS_QUEUE)
+@Processor(IMPORTS_QUEUE, IDLE_FRIENDLY_WORKER_OPTIONS)
 export class ImportsProcessor extends WorkerHost {
   private readonly logger = new Logger(ImportsProcessor.name);
 
@@ -23,6 +23,7 @@ export class ImportsProcessor extends WorkerHost {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly extractor: PatternPairExtractor,
+    private readonly cleanup: ImportsCleanupService,
   ) {
     super();
   }
@@ -31,8 +32,10 @@ export class ImportsProcessor extends WorkerHost {
     switch (job.name) {
       case 'extract':
         return this.runExtraction(job as Job<ExtractJobData>);
+      // Agendado pelo BullMQ ate a versao anterior; um job que ficou na fila ainda funciona.
       case 'cleanup-stale':
-        return this.runCleanup();
+        await this.cleanup.run();
+        return;
       default:
         this.logger.warn({ jobName: job.name }, 'Job de imports desconhecido.');
     }
@@ -81,25 +84,6 @@ export class ImportsProcessor extends WorkerHost {
         },
       });
       throw err;
-    }
-  }
-
-  private async runCleanup(): Promise<void> {
-    const threshold = new Date(Date.now() - STALE_AFTER_MS);
-    const stale = await this.prisma.importJob.findMany({
-      where: {
-        createdAt: { lt: threshold },
-        status: { not: ImportStatus.CONSUMED },
-      },
-      select: { id: true, fileKey: true },
-      take: 100,
-    });
-    for (const job of stale) {
-      await this.storage.deleteObject(job.fileKey);
-      await this.prisma.importJob.delete({ where: { id: job.id } });
-    }
-    if (stale.length > 0) {
-      this.logger.log({ removed: stale.length }, 'Imports expirados removidos.');
     }
   }
 }

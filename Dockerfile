@@ -5,6 +5,8 @@
 #   docker run --env-file .env.production sinapse-api node_modules/.bin/prisma migrate deploy
 #   docker run --env-file .env.production sinapse-api node dist/cli/prisma/seed.js
 #   docker run --env-file .env.production -p 3333:3333 sinapse-api
+# Sem etapa de release na hospedagem (uma instancia so): RUN_MIGRATIONS_ON_START=true faz o
+# container aplicar migrations e seed antes de subir (docker/start.sh).
 # Detalhes em README.md, secao "Producao".
 
 # Debian (glibc), nao Alpine: argon2 e sharp usam binarios prontos para glibc.
@@ -35,10 +37,12 @@ COPY --from=build --chown=node:node /app/dist ./dist
 # schema e migrations para o "prisma migrate deploy"
 COPY --chown=node:node package.json prisma.config.ts ./
 COPY --chown=node:node prisma ./prisma
+COPY --chown=node:node docker/start.sh ./docker/start.sh
 # So usada com STORAGE_DRIVER=local.
 RUN mkdir -p uploads && chown node:node uploads
 USER node
 EXPOSE 3333
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+# start-period cobre as migrations na subida e o banco acordando (planos que dormem).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT + '/v1/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
-CMD ["node", "dist/main.js"]
+CMD ["sh", "docker/start.sh"]

@@ -13,4 +13,5 @@ export interface CleanupJobData {
 
 export type ImportsJobData = ExtractJobData | CleanupJobData;
 
-export const CLEANUP_JOB_ID: ImportsJobName = 'cleanup-stale';
+// Id do agendamento que versoes anteriores criavam no BullMQ (hoje a limpeza roda num timer).
+export const LEGACY_CLEANUP_SCHEDULER_ID: ImportsJobName = 'cleanup-stale';

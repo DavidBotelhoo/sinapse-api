@@ -9,12 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { ImportStatus } from '../../generated/prisma/enums';
 import { detectMimeByMagic, extensionFor } from './extract/text-extractors';
-import {
-  IMPORTS_QUEUE,
-  type ImportsJobData,
-  type ImportsJobName,
-  CLEANUP_JOB_ID,
-} from './imports.types';
+import { IMPORTS_QUEUE, type ImportsJobData, type ImportsJobName } from './imports.types';
 import type { ImportCreatedDto, ImportDetailDto, ImportPairDto } from './dto/import.dto';
 
 const MAX_IMPORT_BYTES = 20 * 1024 * 1024; // 20 MB
@@ -102,22 +97,6 @@ export class ImportsService {
       });
     }
     return this.toDetail(job);
-  }
-
-  async ensureCleanupScheduled(): Promise<void> {
-    // Idempotente: upsertJobScheduler sobrescreve a configuracao se ja existir.
-    await this.queue.upsertJobScheduler(
-      CLEANUP_JOB_ID,
-      { every: 60 * 60 * 1000 }, // 1 h
-      {
-        name: 'cleanup-stale',
-        data: {},
-        opts: {
-          removeOnComplete: { count: 5 },
-          removeOnFail: { age: 7 * 24 * 3600 },
-        },
-      },
-    );
   }
 
   private toDetail(job: {

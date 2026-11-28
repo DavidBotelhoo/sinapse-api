@@ -11,6 +11,13 @@ const envBoolean = (fallback: boolean) =>
   }, z.boolean().default(fallback));
 
 // Inteiro do ambiente com valor padrao ("" ou ausente = padrao).
+// Texto do ambiente com valor padrao ("" ou ausente = padrao).
+const envString = (fallback: string) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' && v.trim().length === 0 ? undefined : v),
+    z.string().min(1).default(fallback),
+  );
+
 const envInt = (schema: z.ZodNumber, fallback: number) =>
   z.preprocess(
     (v) => (typeof v === 'string' && v.trim().length === 0 ? undefined : v),
@@ -26,6 +33,18 @@ const numberList = z.preprocess(
   z.array(z.number().finite()).min(1).optional(),
 );
 
+// Remetente de exemplo: o dominio nao e do Sinapse, entao nao pode sair em producao.
+export const DEV_MAIL_FROM = 'Sinapse <nao-responda@sinapse.app>';
+
+const isLocalHost = (raw: string): boolean => {
+  try {
+    const host = new URL(raw).hostname;
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+  } catch {
+    return false;
+  }
+};
+
 const baseSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3333),
@@ -39,7 +58,11 @@ const baseSchema = z.object({
   TRUST_PROXY: envInt(z.number().int().min(0).max(10), 0),
 
   DATABASE_URL: z.string().url(),
-  REDIS_URL: z.string().url(),
+  // redis:// local; rediss:// (TLS) nos gerenciados, como a Upstash.
+  REDIS_URL: z
+    .string()
+    .url()
+    .refine((v) => /^rediss?:\/\//.test(v), 'use redis:// ou rediss:// (com TLS)'),
 
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET precisa de pelo menos 32 caracteres'),
 
@@ -68,8 +91,9 @@ const baseSchema = z.object({
   // avatarUrl devolvido ao front. Vazio = http://localhost:PORT/uploads (so serve em dev).
   STORAGE_PUBLIC_URL: emptyToUndefined(z.string().url()),
 
-  MAIL_FROM: z.string().min(1).default('Sinapse <nao-responda@sinapse.app>'),
-  SMTP_URL: z.string().min(1).default('smtp://localhost:1025'),
+  // Os padroes so servem em dev (Mailpit). Em producao a validacao abaixo exige os dois.
+  MAIL_FROM: envString(DEV_MAIL_FROM),
+  SMTP_URL: envString('smtp://localhost:1025'),
 
   // Assinatura. Precos em centavos vem SO da configuracao (decisao em aberto 3); sem padrao
   // no codigo de proposito: a API nao sobe sem eles.
@@ -111,6 +135,23 @@ const envSchema = baseSchema.superRefine((env, ctx) => {
         code: 'custom',
         path: [env.STORAGE_ACCESS_KEY ? 'STORAGE_SECRET_KEY' : 'STORAGE_ACCESS_KEY'],
         message: 'STORAGE_ACCESS_KEY e STORAGE_SECRET_KEY vão juntas',
+      });
+    }
+  }
+  if (env.NODE_ENV === 'production') {
+    // Senao o email de redefinicao de senha sairia de um dominio alheio ou para o Mailpit.
+    if (env.MAIL_FROM === DEV_MAIL_FROM) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAIL_FROM'],
+        message: 'defina em produção com o seu domínio (ex. Sinapse <nao-responda@seudominio>)',
+      });
+    }
+    if (isLocalHost(env.SMTP_URL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMTP_URL'],
+        message: 'aponta para localhost; em produção use o SMTP do provedor de email',
       });
     }
   }

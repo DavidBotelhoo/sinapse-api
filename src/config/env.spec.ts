@@ -1,4 +1,4 @@
-import { validateEnv } from './env';
+import { DEV_MAIL_FROM, validateEnv } from './env';
 
 const BASE = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
@@ -24,6 +24,15 @@ describe('validateEnv: TRUST_PROXY', () => {
     expect(() => validateEnv({ ...BASE, TRUST_PROXY: '-1' })).toThrow(/TRUST_PROXY/);
   });
 });
+
+// Producao minima valida: cada teste tira ou troca uma variavel.
+const PROD = {
+  ...BASE,
+  NODE_ENV: 'production',
+  STORAGE_PUBLIC_URL: 'https://api.exemplo.com/uploads',
+  MAIL_FROM: 'Sinapse <nao-responda@exemplo.com>',
+  SMTP_URL: 'smtps://resend:chave@smtp.resend.com:2465',
+};
 
 describe('validateEnv: storage', () => {
   const S3 = {
@@ -65,13 +74,32 @@ describe('validateEnv: storage', () => {
   });
 
   it('producao sem STORAGE_PUBLIC_URL: recusa (avatarUrl apontaria para localhost)', () => {
-    expect(() => validateEnv({ ...BASE, NODE_ENV: 'production' })).toThrow(/STORAGE_PUBLIC_URL/);
-    expect(() =>
-      validateEnv({
-        ...BASE,
-        NODE_ENV: 'production',
-        STORAGE_PUBLIC_URL: 'https://api.sinapse.app/uploads',
-      }),
-    ).not.toThrow();
+    expect(() => validateEnv({ ...PROD, STORAGE_PUBLIC_URL: '' })).toThrow(/STORAGE_PUBLIC_URL/);
+    expect(() => validateEnv(PROD)).not.toThrow();
+  });
+});
+
+describe('validateEnv: email e Redis', () => {
+  it('dev: padroes do Mailpit valem', () => {
+    const env = validateEnv(BASE);
+    expect(env.SMTP_URL).toBe('smtp://localhost:1025');
+    expect(env.MAIL_FROM).toBe(DEV_MAIL_FROM);
+  });
+
+  it('producao com o remetente de exemplo: recusa', () => {
+    expect(() => validateEnv({ ...PROD, MAIL_FROM: '' })).toThrow(/MAIL_FROM/);
+    expect(() => validateEnv({ ...PROD, MAIL_FROM: DEV_MAIL_FROM })).toThrow(/MAIL_FROM/);
+  });
+
+  it('producao com SMTP em localhost: recusa', () => {
+    expect(() => validateEnv({ ...PROD, SMTP_URL: '' })).toThrow(/SMTP_URL/);
+    expect(() => validateEnv({ ...PROD, SMTP_URL: 'smtp://127.0.0.1:1025' })).toThrow(/SMTP_URL/);
+  });
+
+  it('REDIS_URL: aceita redis:// e rediss://, recusa outro protocolo', () => {
+    expect(
+      validateEnv({ ...BASE, REDIS_URL: 'rediss://default:x@h.upstash.io:6379' }),
+    ).toBeTruthy();
+    expect(() => validateEnv({ ...BASE, REDIS_URL: 'http://h:6379' })).toThrow(/REDIS_URL/);
   });
 });

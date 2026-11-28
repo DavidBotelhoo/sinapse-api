@@ -1,3 +1,4 @@
+import type { IncomingMessage } from 'node:http';
 import type { Params } from 'nestjs-pino';
 import type { Options as PinoHttpOptions } from 'pino-http';
 
@@ -16,7 +17,12 @@ export function buildLoggerOptions(nodeEnv: string): Params {
       ],
       remove: true,
     },
-    customProps: () => ({ app: 'sinapse-api' }),
+    // clientIp: o IP que a API usa nos limites de requisicao (depende do TRUST_PROXY). Serve
+    // para conferir o TRUST_PROXY no deploy e investigar abuso; remoteAddress e o do proxy.
+    customProps: (req) => ({
+      app: 'sinapse-api',
+      clientIp: (req as IncomingMessage & { ip?: string }).ip,
+    }),
   };
 
   if (isDev) {

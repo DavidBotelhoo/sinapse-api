@@ -84,12 +84,13 @@ WEB_URL=http://localhost:3000
 COOKIE_DOMAIN=localhost
 TRUST_PROXY=0                                              # proxies confiáveis na frente da API (0 = nenhum)
 DATABASE_URL=postgresql://sinapse:sinapse@localhost:5432/sinapse
-REDIS_URL=redis://localhost:6379
+REDIS_URL=redis://localhost:6379                         # rediss:// (TLS) nos gerenciados (Upstash)
 JWT_ACCESS_SECRET=
 STORAGE_DRIVER=local                                       # local (uploads/, dev) ou s3 (S3, R2, MinIO; bucket privado)
 STORAGE_PUBLIC_URL=                                        # URL publica de /uploads da API; obrigatoria em producao
 STORAGE_BUCKET=  STORAGE_ENDPOINT=  STORAGE_REGION=auto  STORAGE_ACCESS_KEY=  STORAGE_SECRET_KEY=  STORAGE_FORCE_PATH_STYLE=false
-MAIL_FROM="Sinapse <nao-responda@sinapse.app>"   SMTP_URL=smtp://localhost:1025
+MAIL_FROM="Sinapse <nao-responda@sinapse.app>"   SMTP_URL=smtp://localhost:1025   # em producao, obrigatorios do provedor
+RUN_MIGRATIONS_ON_START=false                              # so no container: migrations + seed ao subir (uma instancia)
 BILLING_PROVIDER=fake   BILLING_WEBHOOK_SECRET=            # segredo: obrigatório, mínimo 32 caracteres
 BILLING_PRICE_MONTHLY_CENTS=   BILLING_PRICE_YEARLY_CENTS=  # obrigatórios, em centavos (sem padrão no código)
 BILLING_TRIAL_DAYS=7   BILLING_GRACE_DAYS=5                # teste grátis no cadastro; prazo para trocar o cartão
