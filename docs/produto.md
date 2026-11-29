@@ -25,7 +25,7 @@ Página pública de divulgação.
 ## 2. Entrar e Criar conta
 
 - **Criar conta** pede: Nome, Sobrenome, Email, Senha (mínimo de 8 caracteres).
-- **Entrar** pede: Email e Senha, com o link "Esqueci minha senha".
+- **Entrar** pede: Email e Senha. Embaixo da senha, a caixa "Manter conectado" (marcada por padrão) e o link "Esqueci minha senha". Marcada, a pessoa fica conectada por 30 dias, renovados a cada uso; desmarcada, sai ao fechar o navegador (ou depois de 12 horas sem usar).
 - **Desktop:** os dois formulários ficam no mesmo painel. Login na metade **direita**, cadastro na metade **esquerda**. Só um aparece por vez; um painel colorido cobre a outra metade e desliza para revelar o outro formulário.
 - **Celular:** login e cadastro são as duas faces de um card; trocar faz o card girar.
 - Erro de login não diz qual campo errou: "Email ou senha não conferem."

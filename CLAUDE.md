@@ -72,6 +72,7 @@ Dockerfile                imagem de producao (servidor e release)
 - Dois cookies `httpOnly`, `Secure`, `SameSite=Lax`, com `Domain=${COOKIE_DOMAIN}` (o domínio pai, para o front em `app`/raiz e a API em `api.`):
   - `sn_access`: JWT de 15 minutos.
   - `sn_refresh`: 30 dias, opaco. Guarde só o hash em `AuthSession`, troque a cada uso e, se um token já usado aparecer de novo, revogue a sessão inteira.
+  - "Manter conectado" desmarcado no login (`rememberMe: false`): o `sn_refresh` vai sem validade (some ao fechar o navegador) e a sessão (`AuthSession.persistent = false`) vale 12 horas sem uso. A escolha passa para a sessão nova a cada renovação. O `sn_access` mantém os 15 minutos nos dois casos: o proxy do web confia que cookie presente é token válido.
 - CORS liberado só para `WEB_URL`, com `credentials: true`. Em métodos que não são GET, confira o cabeçalho `Origin` (proteção CSRF).
 - Limites de requisição (`AccountThrottlerGuard`): por conta para quem está logado em rota protegida, por IP nas rotas públicas e sem sessão (as páginas montadas no servidor do web chegam todas com o IP dele).
 - Recuperação de senha: token aleatório de uso único, válido por 1 hora, guardado como hash. O endpoint de pedido sempre responde 204.

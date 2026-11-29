@@ -30,7 +30,7 @@ Todos retornam JSON em camelCase, com datas em ISO-8601 UTC e IDs UUID. Listas u
 | Método e rota | O que faz |
 | --- | --- |
 | `POST /auth/register` | firstName, lastName, email, password → cria o usuário e já entra (grava os cookies) |
-| `POST /auth/login` | email, password → grava os cookies. Erro genérico: `INVALID_CREDENTIALS` |
+| `POST /auth/login` | email, password, `rememberMe` ("Manter conectado", padrão `true`) → grava os cookies. Marcado: renovação de 30 dias, recomeçando a cada uso. Desmarcado: cookie de renovação sem validade (some ao fechar o navegador) e sessão de 12 horas sem uso. Erro genérico: `INVALID_CREDENTIALS` |
 | `POST /auth/refresh` | Troca o cookie de renovação (rotação com detecção de reuso) |
 | `POST /auth/logout` | Revoga a sessão e apaga os cookies |
 | `POST /auth/forgot-password` | Sempre responde 204, exista o email ou não |

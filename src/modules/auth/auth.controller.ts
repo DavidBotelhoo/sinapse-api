@@ -19,7 +19,7 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
-import type { SessionContext } from './token.service';
+import type { IssuedTokens, SessionContext } from './token.service';
 import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
@@ -126,12 +126,15 @@ export class AuthController {
     await this.auth.resetPassword(dto);
   }
 
-  private writeCookies(
-    res: Response,
-    tokens: { accessToken: string; refreshToken: string; refreshExpiresAt: Date },
-  ): void {
+  private writeCookies(res: Response, tokens: IssuedTokens): void {
     setAccessCookie(res, tokens.accessToken, this.cookieCfg, ACCESS_COOKIE_MAX_AGE_MS);
-    setRefreshCookie(res, tokens.refreshToken, this.cookieCfg, tokens.refreshExpiresAt);
+    setRefreshCookie(
+      res,
+      tokens.refreshToken,
+      this.cookieCfg,
+      tokens.refreshExpiresAt,
+      tokens.persistent,
+    );
   }
 
   private readRefreshCookie(req: Request): string | undefined {

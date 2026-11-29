@@ -105,6 +105,55 @@ describe('Auth flow (e2e)', () => {
     });
   });
 
+  describe('"Manter conectado"', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const cookie = (res: request.Response, name: string) =>
+      asArray(res.headers['set-cookie']).find((c) => c.startsWith(`${name}=`)) ?? '';
+
+    it('desmarcado: cookie de renovacao sem validade (some ao fechar o navegador), tambem ao renovar', async () => {
+      const agent = request.agent(app.getHttpServer());
+      const login = await setCommonHeaders(
+        agent.post('/v1/auth/login').send({ email, password, rememberMe: false }),
+      );
+      expect(login.status).toBe(200);
+      expect(cookie(login, 'sn_refresh')).not.toMatch(/Expires=|Max-Age=/i);
+      // O de acesso segue com os 15 minutos do JWT: o proxy do web confia nele.
+      expect(cookie(login, 'sn_access')).toMatch(/Max-Age=900/);
+
+      const renewed = await setCommonHeaders(agent.post('/v1/auth/refresh'));
+      expect(renewed.status).toBe(204);
+      expect(cookie(renewed, 'sn_refresh')).not.toMatch(/Expires=|Max-Age=/i);
+
+      // No banco, a sessao renovada continua curta: 12 horas a partir do uso.
+      const current = await prisma.authSession.findFirstOrThrow({
+        where: { user: { email }, revokedAt: null },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(current.persistent).toBe(false);
+      expect(current.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(12 * 60 * 60 * 1000);
+    });
+
+    it('sem o campo (como marcado): cookie de renovacao de 30 dias', async () => {
+      const res = await setCommonHeaders(
+        request(app.getHttpServer()).post('/v1/auth/login').send({ email, password }),
+      );
+      expect(res.status).toBe(200);
+      const expires = /Expires=([^;]+)/i.exec(cookie(res, 'sn_refresh'))?.[1];
+      expect(expires).toBeDefined();
+      expect(new Date(expires!).getTime() - Date.now()).toBeGreaterThan(29 * DAY);
+    });
+
+    it('valor que nao e booleano: 400 com o campo em pt-BR', async () => {
+      const res = await setCommonHeaders(
+        request(app.getHttpServer())
+          .post('/v1/auth/login')
+          .send({ email, password, rememberMe: 'sim' }),
+      );
+      expect(res.status).toBe(400);
+      expect(res.body.error.fields).toMatchObject({ rememberMe: 'Valor inválido.' });
+    });
+  });
+
   it('register com email duplicado devolve EMAIL_ALREADY_REGISTERED', async () => {
     const res = await setCommonHeaders(
       request(app.getHttpServer()).post('/v1/auth/register').send({

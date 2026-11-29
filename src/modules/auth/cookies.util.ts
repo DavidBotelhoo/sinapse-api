@@ -37,16 +37,20 @@ export function setAccessCookie(
   });
 }
 
+// Sem "Manter conectado" (persistent false), o cookie vai sem validade: o navegador apaga ao
+// fechar. O prazo da sessao no banco continua valendo (TokenService). O cookie de acesso sempre
+// tem os 15 minutos do JWT: o proxy do web confia que "cookie presente" e "token valido".
 export function setRefreshCookie(
   res: Response,
   token: string,
   cfg: CookieConfig,
   expiresAt: Date,
+  persistent = true,
 ): void {
   res.cookie(REFRESH_COOKIE, token, {
     ...baseOptions(cfg),
     path: REFRESH_PATH,
-    expires: expiresAt,
+    ...(persistent ? { expires: expiresAt } : {}),
   });
 }
 

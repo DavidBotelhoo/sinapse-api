@@ -64,6 +64,77 @@ describe('TokenService', () => {
     expect(prisma.$transaction).toHaveBeenCalled();
   });
 
+  describe('"Manter conectado"', () => {
+    const HOUR = 60 * 60 * 1000;
+    const DAY = 24 * HOUR;
+    const createdData = (prisma: ReturnType<typeof makePrisma>) =>
+      (
+        prisma.authSession.create.mock.calls[0] as [
+          { data: { expiresAt: Date; persistent: boolean } },
+        ]
+      )[0].data;
+
+    it('padrao (marcado): sessao de 30 dias', async () => {
+      const prisma = makePrisma();
+      const svc = new TokenService(jwt, prisma as never, makeConfig());
+
+      const result = await svc.issueFor('u1', 'a@b.com', ctx);
+
+      expect(result.persistent).toBe(true);
+      expect(createdData(prisma).persistent).toBe(true);
+      const ttl = result.refreshExpiresAt.getTime() - Date.now();
+      expect(ttl).toBeGreaterThan(30 * DAY - 60_000);
+      expect(ttl).toBeLessThanOrEqual(30 * DAY);
+    });
+
+    it('desmarcado: sessao de 12 horas, marcada como nao persistente', async () => {
+      const prisma = makePrisma();
+      const svc = new TokenService(jwt, prisma as never, makeConfig());
+
+      const result = await svc.issueFor('u1', 'a@b.com', ctx, { persistent: false });
+
+      expect(result.persistent).toBe(false);
+      expect(createdData(prisma)).toMatchObject({
+        persistent: false,
+        expiresAt: result.refreshExpiresAt,
+      });
+      const ttl = result.refreshExpiresAt.getTime() - Date.now();
+      expect(ttl).toBeGreaterThan(12 * HOUR - 60_000);
+      expect(ttl).toBeLessThanOrEqual(12 * HOUR);
+    });
+
+    it.each([
+      [false, 12 * HOUR],
+      [true, 30 * DAY],
+    ])(
+      'renovar mantem a escolha (persistent=%s) e o prazo recomeca do uso',
+      async (persistent, window) => {
+        const prisma = makePrisma({
+          authSession: {
+            findUnique: jest.fn().mockResolvedValue({
+              id: 's1',
+              userId: 'u1',
+              refreshTokenHash: 'h',
+              revokedAt: null,
+              persistent,
+              expiresAt: new Date(Date.now() + 60_000), // quase vencendo
+              user: { id: 'u1', email: 'a@b.com' },
+            }),
+          },
+        });
+        const svc = new TokenService(jwt, prisma as never, makeConfig());
+
+        const result = await svc.rotateRefresh('token-raw', ctx);
+
+        expect(result.persistent).toBe(persistent);
+        expect(createdData(prisma).persistent).toBe(persistent);
+        const ttl = result.refreshExpiresAt.getTime() - Date.now();
+        expect(ttl).toBeGreaterThan(window - 60_000);
+        expect(ttl).toBeLessThanOrEqual(window);
+      },
+    );
+  });
+
   it('rotateRefresh detecta reuso e revoga toda a cadeia do usuario', async () => {
     const reusedSession = {
       id: 's1',

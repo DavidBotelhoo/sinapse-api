@@ -53,6 +53,7 @@ function makeTokens() {
       accessToken: 'at',
       refreshToken: 'rt',
       refreshExpiresAt: new Date(Date.now() + 1_000_000),
+      persistent: true,
     }),
     revokeByRefresh: jest.fn().mockResolvedValue(undefined),
     rotateRefresh: jest.fn(),
@@ -180,6 +181,31 @@ describe('AuthService', () => {
       await expect(svc.login({ email: 'a@b.com', password: 'errada' }, ctx)).rejects.toMatchObject({
         response: { error: { code: ErrorCode.INVALID_CREDENTIALS } },
       });
+    });
+
+    it.each([
+      ['sem o campo (clientes antigos): mantem conectado', undefined, true],
+      ['"Manter conectado" marcado', true, true],
+      ['"Manter conectado" desmarcado', false, false],
+    ])('%s', async (_caso, rememberMe, persistent) => {
+      const prisma = makePrisma({
+        findUnique: jest.fn().mockResolvedValue({ id: 'u1', email: 'a@b.com', passwordHash: 'h' }),
+      });
+      const passwords = new PasswordService();
+      jest.spyOn(passwords, 'verify').mockResolvedValue(true);
+      const tokens = makeTokens();
+
+      const svc = new AuthService(
+        prisma as never,
+        passwords,
+        tokens as never,
+        makeUserMapper() as never,
+        makeMail() as never,
+        makeConfig(),
+      );
+      await svc.login({ email: 'a@b.com', password: 'certa', rememberMe }, ctx);
+
+      expect(tokens.issueFor).toHaveBeenCalledWith('u1', 'a@b.com', ctx, { persistent });
     });
   });
 

@@ -21,10 +21,24 @@ export interface IssuedTokens {
   accessToken: string;
   refreshToken: string;
   refreshExpiresAt: Date;
+  // "Manter conectado". false: o cookie de renovacao vai sem validade (some ao fechar o
+  // navegador); ver setRefreshCookie.
+  persistent: boolean;
+}
+
+export interface IssueOptions {
+  persistent?: boolean; // padrao: true
 }
 
 const ACCESS_EXPIRES_SECONDS = 15 * 60; // 15 min
-const REFRESH_EXPIRES_MS = 30 * 24 * 60 * 60 * 1000; // 30 dias
+const REFRESH_EXPIRES_MS = 30 * 24 * 60 * 60 * 1000; // 30 dias, com "Manter conectado"
+// Sem "Manter conectado": o cookie some ao fechar o navegador, mas navegadores que reabrem as
+// abas guardam cookie de sessao. Este prazo (contado do ultimo uso) e o que garante o fim.
+const SESSION_IDLE_MS = 12 * 60 * 60 * 1000; // 12 horas
+
+function refreshExpiresAt(persistent: boolean, from = Date.now()): Date {
+  return new Date(from + (persistent ? REFRESH_EXPIRES_MS : SESSION_IDLE_MS));
+}
 
 @Injectable()
 export class TokenService {
@@ -39,10 +53,15 @@ export class TokenService {
     this.accessSecret = config.get('JWT_ACCESS_SECRET', { infer: true });
   }
 
-  async issueFor(userId: string, email: string, ctx: SessionContext): Promise<IssuedTokens> {
+  async issueFor(
+    userId: string,
+    email: string,
+    ctx: SessionContext,
+    { persistent = true }: IssueOptions = {},
+  ): Promise<IssuedTokens> {
     const accessToken = await this.signAccess({ sub: userId, email });
     const refreshToken = this.generateRefreshToken();
-    const refreshExpiresAt = new Date(Date.now() + REFRESH_EXPIRES_MS);
+    const expiresAt = refreshExpiresAt(persistent);
 
     await this.prisma.authSession.create({
       data: {
@@ -50,11 +69,12 @@ export class TokenService {
         refreshTokenHash: this.hashRefresh(refreshToken),
         userAgent: ctx.userAgent,
         ip: ctx.ip,
-        expiresAt: refreshExpiresAt,
+        expiresAt,
+        persistent,
       },
     });
 
-    return { accessToken, refreshToken, refreshExpiresAt };
+    return { accessToken, refreshToken, refreshExpiresAt: expiresAt, persistent };
   }
 
   async verifyAccess(token: string): Promise<AccessTokenPayload> {
@@ -98,9 +118,11 @@ export class TokenService {
       throw this.invalidSession();
     }
 
-    // Rotaciona na mesma transacao.
+    // Rotaciona na mesma transacao. A sessao nova herda o "Manter conectado" e o prazo
+    // recomeca do uso de agora.
     const newToken = this.generateRefreshToken();
-    const newExpiresAt = new Date(Date.now() + REFRESH_EXPIRES_MS);
+    const { persistent } = session;
+    const newExpiresAt = refreshExpiresAt(persistent);
     const now = new Date();
 
     await this.prisma.$transaction([
@@ -115,6 +137,7 @@ export class TokenService {
           userAgent: ctx.userAgent,
           ip: ctx.ip,
           expiresAt: newExpiresAt,
+          persistent,
         },
       }),
     ]);
@@ -125,6 +148,7 @@ export class TokenService {
       accessToken,
       refreshToken: newToken,
       refreshExpiresAt: newExpiresAt,
+      persistent,
       email: session.user.email,
     };
   }

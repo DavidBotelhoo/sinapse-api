@@ -85,7 +85,9 @@ export class AuthService {
       throw this.invalidCredentials();
     }
 
-    const tokens = await this.tokens.issueFor(user.id, user.email, ctx);
+    const tokens = await this.tokens.issueFor(user.id, user.email, ctx, {
+      persistent: dto.rememberMe ?? true,
+    });
     const subscription = await this.prisma.subscription.findUnique({ where: { userId: user.id } });
 
     return {
@@ -107,6 +109,7 @@ export class AuthService {
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,
       refreshExpiresAt: result.refreshExpiresAt,
+      persistent: result.persistent,
     };
   }
 

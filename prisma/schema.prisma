@@ -349,6 +349,10 @@ model AuthSession {
   ip               String?
   expiresAt        DateTime
   revokedAt        DateTime?
+  // "Manter conectado" no login. true: 30 dias, renovados a cada uso. false: cookie de
+  // renovacao sem validade (some ao fechar o navegador) e 12 horas sem uso. Passa de uma
+  // sessao para a seguinte a cada renovacao.
+  persistent       Boolean   @default(true)
   createdAt        DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
