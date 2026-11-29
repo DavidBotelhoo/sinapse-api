@@ -13,7 +13,8 @@ describe('App: health, erros e arquivos publicos (e2e)', () => {
   const tag = `e2e-${Date.now().toString(36)}`;
   // Gravados pelo StorageService: o teste vale para o disco e para o bucket (STORAGE_DRIVER).
   const keys = {
-    avatar: `avatars/${tag}.webp`,
+    // Miniatura: a versao publica. A foto grande so a dona baixa (avatar-files.e2e-spec.ts).
+    avatar: `avatars/${tag}-64.webp`,
     importFile: `imports/${tag}.pdf`,
   };
 
@@ -71,15 +72,15 @@ describe('App: health, erros e arquivos publicos (e2e)', () => {
     expect(res.body).toEqual({ error: { code: 'BAD_REQUEST', message: 'Requisição inválida.' } });
   });
 
-  it('fotos de perfil sao publicas; arquivos importados nao', async () => {
-    const avatar = await request(app.getHttpServer()).get(`/uploads/avatars/${tag}.webp`);
+  it('miniaturas de perfil sao publicas; arquivos importados nao', async () => {
+    const avatar = await request(app.getHttpServer()).get(`/uploads/avatars/${tag}-64.webp`);
     expect(avatar.status).toBe(200);
     expect(avatar.headers['content-type']).toBe('image/webp');
     expect(Buffer.from(avatar.body as Buffer).toString()).toBe('avatar');
 
     // Mesma foto de novo: o navegador confere pelo ETag e recebe 304, sem o arquivo.
     const again = await request(app.getHttpServer())
-      .get(`/uploads/avatars/${tag}.webp`)
+      .get(`/uploads/avatars/${tag}-64.webp`)
       .set('If-None-Match', avatar.headers['etag'] as string);
     expect(again.status).toBe(304);
 
@@ -96,7 +97,7 @@ describe('App: health, erros e arquivos publicos (e2e)', () => {
   });
 
   it('foto que nao existe: 404 no formato padrao', async () => {
-    const res = await request(app.getHttpServer()).get('/uploads/avatars/nao-existe.webp');
+    const res = await request(app.getHttpServer()).get('/uploads/avatars/nao-existe-64.webp');
     expect(res.status).toBe(404);
     expect(res.body).toEqual({
       error: { code: 'NOT_FOUND', message: 'Recurso não encontrado.' },

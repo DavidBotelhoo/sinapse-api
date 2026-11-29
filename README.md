@@ -58,7 +58,7 @@ A API valida tudo na inicialização (`src/config/env.ts`) e não sobe se faltar
 
 **Arquivos:** fotos de perfil (`avatars/`) e arquivos importados (`imports/`, PDF/Word, apagados quando viram cards ou depois de 24 h). Com `STORAGE_DRIVER=local` ficam na pasta `uploads/`, o que só serve para desenvolvimento ou uma única instância com disco que não se apaga a cada deploy. Em produção use `STORAGE_DRIVER=s3`:
 
-- O bucket fica **privado**: não ligue acesso público nem domínio público nele. A própria API serve as fotos em `/uploads/avatars/<arquivo>` (lendo do bucket, com ETag), e os arquivos importados nunca saem dela.
+- O bucket fica **privado**: não ligue acesso público nem domínio público nele. A própria API serve as fotos em `/uploads/avatars/<arquivo>` (lendo do bucket, com ETag): a miniatura para todo mundo e a foto grande só para a dona, pelo cookie de sessão. Os arquivos importados nunca saem dela.
 - Cloudflare R2: crie o bucket, gere um token de API com "Object Read & Write" só para ele e use `STORAGE_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com`, `STORAGE_REGION=auto` e as chaves do token.
 - `STORAGE_PUBLIC_URL` aponta para a API (ex. `https://api.sinapse.app/uploads`).
 - Trocar de `local` para `s3` não leva os arquivos junto: copie a pasta `uploads/avatars` para o prefixo `avatars/` do bucket (os importados expiram sozinhos).
