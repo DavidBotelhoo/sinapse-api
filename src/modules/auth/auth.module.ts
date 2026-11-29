@@ -3,7 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { AccountThrottlerGuard } from '../../common/auth/account-throttler.guard';
 import { CsrfGuard } from '../../common/auth/csrf.guard';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { MailModule } from '../mail/mail.module';
@@ -35,7 +35,8 @@ import { TokenService } from './token.service';
     AuthService,
     PasswordService,
     TokenService,
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // Por conta para quem esta logado, por IP para o resto (veja o guard).
+    { provide: APP_GUARD, useClass: AccountThrottlerGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],

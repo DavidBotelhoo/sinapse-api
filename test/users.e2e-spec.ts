@@ -20,6 +20,9 @@ describe('Foto de perfil (e2e)', () => {
   let storage: StorageService;
 
   const email = `e2e-users-${Date.now().toString(36)}@test.sinapse.local`;
+  const otherEmails = ['a', 'b'].map(
+    (who) => `e2e-users-limite-${who}-${Date.now().toString(36)}@test.sinapse.local`,
+  );
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -38,7 +41,7 @@ describe('Foto de perfil (e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.user.deleteMany({ where: { email } });
+    await prisma.user.deleteMany({ where: { email: { in: [email, ...otherEmails] } } });
     await app.close();
   });
 
@@ -87,6 +90,35 @@ describe('Foto de perfil (e2e)', () => {
     const again = await agent.delete('/v1/me/avatar').set('Origin', ORIGIN);
     expect(again.status).toBe(200);
     expect(again.body.avatarUrl).toBeNull();
+  });
+
+  // Todas as requisicoes do teste saem do mesmo IP, como as paginas montadas no servidor do
+  // web: cada conta tem o proprio limite, e quem estoura nao bloqueia a outra.
+  it('limite de requisicoes por conta: outra conta no mesmo IP nao herda o bloqueio', async () => {
+    const [emailA, emailB] = otherEmails as [string, string];
+    const ana = request.agent(app.getHttpServer());
+    const bia = request.agent(app.getHttpServer());
+    for (const [agent, mail] of [
+      [ana, emailA],
+      [bia, emailB],
+    ] as const) {
+      const reg = await agent
+        .post('/v1/auth/register')
+        .set('Origin', ORIGIN)
+        .send({ firstName: 'Limite', lastName: 'E2E', email: mail, password: 'senha-super-forte' });
+      expect(reg.status).toBe(201);
+    }
+
+    // POST /me/avatar aceita 10 por minuto; sem arquivo responde 400 rapido.
+    for (let i = 0; i < 10; i++) {
+      const res = await ana.post('/v1/me/avatar').set('Origin', ORIGIN);
+      expect(res.status).toBe(400);
+    }
+    const blocked = await ana.post('/v1/me/avatar').set('Origin', ORIGIN);
+    expect(blocked.status).toBe(429);
+
+    const other = await bia.post('/v1/me/avatar').set('Origin', ORIGIN);
+    expect(other.status).toBe(400);
   });
 
   it('remover a foto exige login', async () => {

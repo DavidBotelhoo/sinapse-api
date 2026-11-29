@@ -126,6 +126,8 @@ O seed só faz upsert do curso e das matérias, então pode rodar todo deploy. S
 
 **Filas e Redis cobrado por comando:** parados, os workers só consultam o Redis a cada 5 min e conferem jobs travados a cada 10 min (`src/common/queue/worker-options.ts`); um job novo continua sendo pego na hora. A limpeza das importações expiradas roda num timer da própria API (1 min depois de subir e depois de hora em hora), e não como job agendado do BullMQ, que obrigaria o worker a consultar o Redis a cada 10 s. Medido com a API ligada o mês inteiro e sem uso: perto de 150 mil comandos por mês, contando os de dentro dos scripts do BullMQ (a Upstash cobra cada um). Antes passava de 6 milhões.
 
+**Limites de requisição:** contam **por conta** para quem está logado e **por IP** no resto (`src/common/auth/account-throttler.guard.ts`). As páginas que o web monta no servidor chamam a API com o IP do servidor, e por IP todo mundo que passasse por ele dividiria o mesmo limite. Login, cadastro, senha e refresh continuam por IP mesmo com sessão, porque ali o limite protege contra tentativa de senha. O `TRUST_PROXY` certo continua importando para essas rotas e para quem não está logado.
+
 **Escala:** as filas (`imports` e `mail`) rodam no mesmo processo da API. Com várias instâncias, elas dividem os jobs pelo Redis; com `STORAGE_DRIVER=s3` nada fica no disco da máquina. No deploy a plataforma manda SIGTERM e a API fecha filas, banco e storage antes de sair.
 
 **Conta de admin:** com a imagem e as variáveis de produção, `node dist/cli/scripts/set-user-role.js <email> ADMIN`.
