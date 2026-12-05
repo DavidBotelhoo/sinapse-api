@@ -69,8 +69,23 @@ function numberedStartsQuestion(cur: Buffer, line: { content: string; n: number 
   return cur.qNum !== null && line.n === cur.qNum + 1;
 }
 
+// Fim de frase ou de trecho: a linha seguinte é outro parágrafo, mesmo começando em minúscula.
+const ENDS_SENTENCE = /[.!?:;]$/;
+const STARTS_LOWERCASE = /^\p{Ll}/u;
+
+/**
+ * O PDF quebra a linha onde a página acaba, no meio da frase ("...a glicemia de" / "jejum sem...").
+ * Sem pontuação no fim e com minúscula no começo, a linha continua a anterior; o resto (frase nova,
+ * item de lista "2) ...") segue como parágrafo próprio, que o card mostra separado.
+ */
+function continuesLine(previous: string, next: string): boolean {
+  return !ENDS_SENTENCE.test(previous) && STARTS_LOWERCASE.test(next);
+}
+
 function appendAnswer(cur: Buffer, text: string): void {
-  cur.a = cur.a === null ? text : `${cur.a}\n${text}`;
+  if (cur.a === null) cur.a = text;
+  else if (continuesLine(cur.a, text)) cur.a = `${cur.a} ${text}`;
+  else cur.a = `${cur.a}\n${text}`;
   cur.collecting = 'a';
   const m = NUMBERED.exec(text);
   if (m) cur.listNum = Number(m[1]);

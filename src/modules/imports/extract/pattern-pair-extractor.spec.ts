@@ -75,7 +75,7 @@ que bombeia sangue.`;
     expect(pairs).toEqual([
       {
         question: 'O que e miocardio e qual sua funcao?',
-        answer: 'Musculo do coracao\nque bombeia sangue.',
+        answer: 'Musculo do coracao que bombeia sangue.',
       },
     ]);
   });
@@ -181,6 +181,55 @@ Taxa de filtracao glomerular.`;
         { question: 'Qual o nervo do diafragma?', answer: 'Frenico' },
         { question: 'Qual a maior veia?', answer: 'Cava inferior' },
       ]);
+    });
+
+    describe('linha quebrada no meio da frase (PDF)', () => {
+      it('junta a continuacao em minuscula com espaco', async () => {
+        const text = `P: Qual o mecanismo da metformina?
+R: Reduz a produção hepática de glicose e diminui a glicemia de
+jejum sem estimular a secreção de insulina.`;
+        expect(await extractor.extract(text)).toEqual([
+          {
+            question: 'Qual o mecanismo da metformina?',
+            answer:
+              'Reduz a produção hepática de glicose e diminui a glicemia de jejum sem estimular a secreção de insulina.',
+          },
+        ]);
+      });
+
+      it('frase nova em maiuscula continua outro paragrafo', async () => {
+        const text = `P: O que faz a metformina?
+R: Reduz a produção hepática de glicose.
+Também aumenta a sensibilidade à insulina.`;
+        expect(await extractor.extract(text)).toEqual([
+          {
+            question: 'O que faz a metformina?',
+            answer: 'Reduz a produção hepática de glicose.\nTambém aumenta a sensibilidade à insulina.',
+          },
+        ]);
+      });
+
+      it('minuscula depois de pontuacao final nao junta', async () => {
+        const text = 'P: Cite as causas?\nR: Principais causas:\nhipovolemia e sepse.';
+        expect(await extractor.extract(text)).toEqual([
+          { question: 'Cite as causas?', answer: 'Principais causas:\nhipovolemia e sepse.' },
+        ]);
+      });
+
+      it('item de lista quebrado: a continuacao volta para o item', async () => {
+        const text = `P: Efeitos adversos da metformina?
+R: Os mais comuns:
+1) Diarreia e desconforto abdominal, que melhoram com a
+dose dividida
+2) Náuseas`;
+        expect(await extractor.extract(text)).toEqual([
+          {
+            question: 'Efeitos adversos da metformina?',
+            answer:
+              'Os mais comuns:\n1) Diarreia e desconforto abdominal, que melhoram com a dose dividida\n2) Náuseas',
+          },
+        ]);
+      });
     });
 
     it('espacos sobrando nas pontas', async () => {
