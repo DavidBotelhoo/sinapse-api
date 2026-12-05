@@ -4,14 +4,17 @@ import { PairExtractor, type ExtractedPair } from './pair-extractor';
 const Q_MARKERS = [
   /^P\s*:\s*/i,
   /^Pergunta\s*\d*\s*:\s*/i,
-  /^\d{1,3}\s*[).-]\s*/,
 ];
 const A_MARKERS = [
   /^R\s*:\s*/i,
   /^Resposta\s*\d*\s*:\s*/i,
 ];
+// "1)", "2.", "3-". O lookahead evita confundir números como "2.5 mg" ou "10-20".
+const NUMBERED = /^(\d{1,3})\s*[).-](?!\d)\s*/;
 
-type Line = { kind: 'Q' | 'A' | 'TEXT'; content: string };
+type Line =
+  | { kind: 'Q' | 'A' | 'TEXT'; content: string }
+  | { kind: 'NUM'; content: string; raw: string; n: number };
 
 function classifyLine(raw: string): Line | null {
   const line = raw.trim();
@@ -24,6 +27,10 @@ function classifyLine(raw: string): Line | null {
     const m = re.exec(line);
     if (m) return { kind: 'A', content: line.slice(m[0].length).trim() };
   }
+  const m = NUMBERED.exec(line);
+  if (m) {
+    return { kind: 'NUM', content: line.slice(m[0].length).trim(), raw: line, n: Number(m[1]) };
+  }
   return { kind: 'TEXT', content: line };
 }
 
@@ -31,6 +38,10 @@ interface Buffer {
   q: string;
   a: string | null;
   collecting: 'q' | 'a';
+  /** Número da pergunta quando ela veio numerada ("3) ..."); null para P:/Pergunta:. */
+  qNum: number | null;
+  /** Último número de item de lista visto dentro da resposta atual. */
+  listNum: number | null;
 }
 
 function finalize(buf: Buffer): ExtractedPair | null {
@@ -38,6 +49,31 @@ function finalize(buf: Buffer): ExtractedPair | null {
   if (!question) return null;
   const answer = buf.a === null ? null : buf.a.trim() || null;
   return { question, answer };
+}
+
+/** Já estamos numa resposta (ou a pergunta terminou e a próxima linha é resposta)? */
+function inAnswer(cur: Buffer): boolean {
+  return cur.collecting === 'a' || cur.q.endsWith('?');
+}
+
+/**
+ * Uma linha numerada dentro de uma resposta pode ser a próxima pergunta ou só um
+ * tópico da resposta ("1) Sensoriais / 2) Motores"). Decide pela pontuação e pela
+ * sequência: continua a lista da resposta → tópico; segue a numeração das
+ * perguntas → pergunta.
+ */
+function numberedStartsQuestion(cur: Buffer, line: { content: string; n: number }): boolean {
+  if (!inAnswer(cur)) return true;
+  if (line.content.endsWith('?')) return true;
+  if (cur.listNum !== null && line.n === cur.listNum + 1) return false;
+  return cur.qNum !== null && line.n === cur.qNum + 1;
+}
+
+function appendAnswer(cur: Buffer, text: string): void {
+  cur.a = cur.a === null ? text : `${cur.a}\n${text}`;
+  cur.collecting = 'a';
+  const m = NUMBERED.exec(text);
+  if (m) cur.listNum = Number(m[1]);
 }
 
 @Injectable()
@@ -48,6 +84,14 @@ export class PatternPairExtractor extends PairExtractor {
     const pairs: ExtractedPair[] = [];
     let cur: Buffer | null = null;
 
+    const startQuestion = (q: string, qNum: number | null): Buffer => {
+      if (cur) {
+        const flushed = finalize(cur);
+        if (flushed) pairs.push(flushed);
+      }
+      return { q, a: null, collecting: 'q', qNum, listNum: null };
+    };
+
     const lines = text.replace(/\r\n?/g, '\n').split('\n');
 
     for (const raw of lines) {
@@ -55,37 +99,39 @@ export class PatternPairExtractor extends PairExtractor {
       if (!line) continue;
 
       if (line.kind === 'Q') {
-        if (cur) {
-          const flushed = finalize(cur);
-          if (flushed) pairs.push(flushed);
+        cur = startQuestion(line.content, null);
+        continue;
+      }
+
+      if (line.kind === 'NUM') {
+        if (!cur || numberedStartsQuestion(cur, line)) {
+          cur = startQuestion(line.content, line.n);
+        } else {
+          // Tópico da resposta: mantém a numeração original ("1) ...").
+          appendAnswer(cur, line.raw);
         }
-        cur = { q: line.content, a: null, collecting: 'q' };
         continue;
       }
 
       if (line.kind === 'A') {
         if (!cur) continue;
-        cur.a = cur.a === null ? line.content : `${cur.a}\n${line.content}`;
-        cur.collecting = 'a';
+        appendAnswer(cur, line.content);
         continue;
       }
 
       // TEXT
       if (!cur) {
-        if (line.content.endsWith('?')) {
-          cur = { q: line.content, a: null, collecting: 'q' };
-        }
+        if (line.content.endsWith('?')) cur = startQuestion(line.content, null);
         continue;
       }
       if (cur.collecting === 'q') {
         if (cur.q.endsWith('?') && !line.content.endsWith('?')) {
-          cur.a = line.content;
-          cur.collecting = 'a';
+          appendAnswer(cur, line.content);
         } else {
           cur.q = `${cur.q} ${line.content}`.trim();
         }
       } else {
-        cur.a = `${cur.a ?? ''}\n${line.content}`.trim();
+        appendAnswer(cur, line.content);
       }
     }
 

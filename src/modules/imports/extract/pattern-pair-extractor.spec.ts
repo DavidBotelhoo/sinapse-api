@@ -80,6 +80,79 @@ que bombeia sangue.`;
     ]);
   });
 
+  describe('resposta dividida em topicos numerados', () => {
+    it('topicos "1)" na resposta nao viram perguntas', async () => {
+      const text = `1) Quais os tipos de neuronio?
+1) Sensoriais
+2) Motores
+3) Interneuronios
+2) O que e sinapse?
+Conexao entre neuronios.`;
+      expect(await extractor.extract(text)).toEqual([
+        {
+          question: 'Quais os tipos de neuronio?',
+          answer: '1) Sensoriais\n2) Motores\n3) Interneuronios',
+        },
+        { question: 'O que e sinapse?', answer: 'Conexao entre neuronios.' },
+      ]);
+    });
+
+    it('topicos "1-" depois de R:', async () => {
+      const text = `P: Quais as fases do ciclo cardiaco?
+R: Duas fases:
+1- Sistole
+2- Diastole
+P: O que e debito cardiaco?
+R: FC x VS.`;
+      expect(await extractor.extract(text)).toEqual([
+        {
+          question: 'Quais as fases do ciclo cardiaco?',
+          answer: 'Duas fases:\n1- Sistole\n2- Diastole',
+        },
+        { question: 'O que e debito cardiaco?', answer: 'FC x VS.' },
+      ]);
+    });
+
+    it('topicos "1." com a resposta ja comecando na lista (P:/R:)', async () => {
+      const text = `P: Cite os sinais de choque?
+R: 1. Hipotensao
+2. Taquicardia
+3. Oliguria`;
+      expect(await extractor.extract(text)).toEqual([
+        {
+          question: 'Cite os sinais de choque?',
+          answer: '1. Hipotensao\n2. Taquicardia\n3. Oliguria',
+        },
+      ]);
+    });
+
+    it('pergunta numerada sem "?" segue a sequencia das perguntas', async () => {
+      const text = `1) Qual a funcao do rim?
+Filtrar o sangue.
+2) Cite os hormonios renais
+R: 1) Renina
+2) Eritropoetina
+3) O que e TFG?
+Taxa de filtracao glomerular.`;
+      expect(await extractor.extract(text)).toEqual([
+        { question: 'Qual a funcao do rim?', answer: 'Filtrar o sangue.' },
+        { question: 'Cite os hormonios renais', answer: '1) Renina\n2) Eritropoetina' },
+        { question: 'O que e TFG?', answer: 'Taxa de filtracao glomerular.' },
+      ]);
+    });
+
+    it('numero decimal no inicio da resposta nao vira pergunta', async () => {
+      const text = `1) Qual a dose de adrenalina na PCR?
+1 mg a cada 3-5 min
+2) Qual a potassemia normal?
+3.5 a 5.0 mEq/L`;
+      expect(await extractor.extract(text)).toEqual([
+        { question: 'Qual a dose de adrenalina na PCR?', answer: '1 mg a cada 3-5 min' },
+        { question: 'Qual a potassemia normal?', answer: '3.5 a 5.0 mEq/L' },
+      ]);
+    });
+  });
+
   describe('texto como sai de PDF e Word', () => {
     it('quebra de linha do Windows (\\r\\n)', async () => {
       const text = 'P: O que e IC?\r\nR: Insuficiencia cardiaca\r\nP: Dose?\r\nR: 10 mg\r\n';
