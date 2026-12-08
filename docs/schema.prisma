@@ -18,6 +18,14 @@ enum ThemePreference {
   DARK
 }
 
+// Idioma das telas. SYSTEM segue o idioma do dispositivo.
+enum LanguagePreference {
+  SYSTEM
+  PT_BR
+  ES_AR
+  EN
+}
+
 enum DeckVisibility {
   PRIVATE
   PUBLIC
@@ -95,6 +103,7 @@ model User {
   passwordChangedAt DateTime? // "Alterada há N meses" no Perfil
   avatarKey         String? // chave no storage (R2/S3)
   theme             ThemePreference @default(SYSTEM)
+  language          LanguagePreference @default(SYSTEM)
   timezone          String          @default("America/Sao_Paulo")
   courseId          String?         @db.Uuid
   createdAt         DateTime        @default(now())

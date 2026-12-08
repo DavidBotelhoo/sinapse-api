@@ -16,6 +16,7 @@ import type { ResetPasswordDto } from './dto/reset-password.dto';
 import { PasswordService } from './password.service';
 import type { IssuedTokens, SessionContext } from './token.service';
 import { TokenService } from './token.service';
+import { userLocale } from '../../common/i18n/locale';
 
 export interface AuthenticatedResult {
   user: MeResponseDto;
@@ -113,7 +114,7 @@ export class AuthService {
     };
   }
 
-  async forgotPassword(dto: ForgotPasswordDto): Promise<void> {
+  async forgotPassword(dto: ForgotPasswordDto, acceptLanguage?: string): Promise<void> {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
     if (!user) {
       return; // Resposta uniforme, exista ou nao.
@@ -128,7 +129,11 @@ export class AuthService {
     });
 
     const resetUrl = `${this.webUrl}/redefinir-senha?token=${rawToken}`;
-    await this.mail.enqueuePasswordReset({ to: user.email, resetUrl });
+    await this.mail.enqueuePasswordReset({
+      to: user.email,
+      resetUrl,
+      locale: userLocale(user.language, acceptLanguage),
+    });
   }
 
   async resetPassword(dto: ResetPasswordDto): Promise<void> {

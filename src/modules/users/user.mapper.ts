@@ -16,6 +16,7 @@ export class UserMapper {
       email: user.email,
       avatarUrl: user.avatarKey ? this.storage.publicUrl(user.avatarKey) : null,
       theme: user.theme,
+      language: user.language,
       timezone: user.timezone,
       role: user.role,
       courseId: user.courseId,

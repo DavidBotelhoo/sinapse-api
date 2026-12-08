@@ -31,6 +31,7 @@ export class UsersService {
     if (dto.firstName !== undefined) data.firstName = dto.firstName;
     if (dto.lastName !== undefined) data.lastName = dto.lastName;
     if (dto.theme !== undefined) data.theme = dto.theme;
+    if (dto.language !== undefined) data.language = dto.language;
     if (dto.timezone !== undefined) data.timezone = dto.timezone;
 
     const user = await this.prisma.user.update({ where: { id: userId }, data });

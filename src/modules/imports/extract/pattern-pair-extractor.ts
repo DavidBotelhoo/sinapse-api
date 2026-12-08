@@ -1,13 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { PairExtractor, type ExtractedPair } from './pair-extractor';
 
+// Os marcadores dos três idiomas do app. Em inglês, só as palavras inteiras: "A:" sozinho
+// confundiria com alternativas ("A: ...", "B: ...") dentro de uma resposta.
 const Q_MARKERS = [
   /^P\s*:\s*/i,
   /^Pergunta\s*\d*\s*:\s*/i,
+  /^Pregunta\s*\d*\s*:\s*/i,
+  /^Question\s*\d*\s*:\s*/i,
 ];
 const A_MARKERS = [
   /^R\s*:\s*/i,
   /^Resposta\s*\d*\s*:\s*/i,
+  /^Respuesta\s*\d*\s*:\s*/i,
+  /^Answer\s*\d*\s*:\s*/i,
 ];
 // "1)", "2.", "3-". O lookahead evita confundir números como "2.5 mg" ou "10-20".
 const NUMBERED = /^(\d{1,3})\s*[).-](?!\d)\s*/;
@@ -38,7 +44,7 @@ interface Buffer {
   q: string;
   a: string | null;
   collecting: 'q' | 'a';
-  /** Número da pergunta quando ela veio numerada ("3) ..."); null para P:/Pergunta:. */
+  /** Número da pergunta quando ela veio numerada ("3) ..."); null para P:/Pergunta: (e os marcadores em espanhol e inglês). */
   qNum: number | null;
   /** Último número de item de lista visto dentro da resposta atual. */
   listNum: number | null;

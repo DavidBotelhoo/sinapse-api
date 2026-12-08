@@ -28,6 +28,19 @@ Resposta: Fase de contracao.`;
     expect(pairs[1]).toEqual({ question: 'O que e sistole?', answer: 'Fase de contracao.' });
   });
 
+  it('reconhece Pregunta:/Respuesta: e Question:/Answer:', async () => {
+    const text = `Pregunta 1: ¿Qué es una sinapsis?
+Respuesta: Conexión entre neuronas.
+
+Question: What is systole?
+Answer: The contraction phase.`;
+    const pairs = await extractor.extract(text);
+    expect(pairs).toEqual([
+      { question: '¿Qué es una sinapsis?', answer: 'Conexión entre neuronas.' },
+      { question: 'What is systole?', answer: 'The contraction phase.' },
+    ]);
+  });
+
   it('reconhece pergunta numerada com resposta logo apos', async () => {
     const text = `1) O que e uma sinapse?
 Conexao entre neuronios.

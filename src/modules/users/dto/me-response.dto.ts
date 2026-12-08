@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { UserRole } from '../../../generated/prisma/enums';
+import { LanguagePreference, UserRole } from '../../../generated/prisma/enums';
 import { SubscriptionSummaryDto } from '../../billing/dto/billing.dto';
 
 export class MeResponseDto {
@@ -20,6 +20,14 @@ export class MeResponseDto {
 
   @ApiProperty({ enum: ['SYSTEM', 'LIGHT', 'DARK'], example: 'SYSTEM' })
   theme!: 'SYSTEM' | 'LIGHT' | 'DARK';
+
+  @ApiProperty({
+    enum: LanguagePreference,
+    enumName: 'LanguagePreference',
+    example: 'SYSTEM',
+    description: 'SYSTEM segue o idioma do dispositivo.',
+  })
+  language!: LanguagePreference;
 
   @ApiProperty({ example: 'America/Sao_Paulo' })
   timezone!: string;

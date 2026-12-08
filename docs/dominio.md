@@ -33,7 +33,7 @@ Todos retornam JSON em camelCase, com datas em ISO-8601 UTC e IDs UUID. Listas u
 | `POST /auth/login` | email, password, `rememberMe` ("Manter conectado", padrão `true`) → grava os cookies. Marcado: renovação de 30 dias, recomeçando a cada uso. Desmarcado: cookie de renovação sem validade (some ao fechar o navegador) e sessão de 12 horas sem uso. Erro genérico: `INVALID_CREDENTIALS` |
 | `POST /auth/refresh` | Troca o cookie de renovação (rotação com detecção de reuso) |
 | `POST /auth/logout` | Revoga a sessão e apaga os cookies |
-| `POST /auth/forgot-password` | Sempre responde 204, exista o email ou não |
+| `POST /auth/forgot-password` | Sempre responde 204, exista o email ou não. O email sai no idioma da conta; com `SYSTEM`, no do `Accept-Language` do pedido (nenhum dos três: espanhol) |
 | `POST /auth/reset-password` | token + nova senha |
 
 **Usuário**
@@ -41,7 +41,7 @@ Todos retornam JSON em camelCase, com datas em ISO-8601 UTC e IDs UUID. Listas u
 | Método e rota | O que faz |
 | --- | --- |
 | `GET /me` | Perfil (sem o hash da senha), `passwordChangedAt` + resumo da assinatura |
-| `PATCH /me` | firstName, lastName, theme, timezone |
+| `PATCH /me` | firstName, lastName, theme, language (`SYSTEM` segue o idioma do dispositivo; `PT_BR`, `ES_AR` ou `EN` vale em qualquer aparelho), timezone |
 | `POST /me/avatar` | multipart, imagem até 5 MB → recorte quadrado de 256px e 64px. Servidas em `/uploads/avatars/<arquivo>` (fora do `/v1`): a de 64px é pública (a que os outros veem); a de 256px só a própria pessoa baixa, pelo cookie de sessão (os outros e quem não está logado recebem 404) |
 | `POST /me/password` | senha atual + nova |
 
@@ -139,7 +139,7 @@ Todos os cálculos de data usam o `timezone` do usuário. A semana vai de segund
 
 1. `POST /imports` valida tipo e tamanho, envia o arquivo para o storage (R2/S3), cria o `ImportJob` (`PENDING`) e coloca na fila `imports`.
 2. O worker extrai o texto (PDF: `unpdf` ou `pdf-parse`; DOCX: `mammoth`) e separa os pares:
-   - primeiro por padrão ("P:"/"R:", "Pergunta:"/"Resposta:", pergunta numerada seguida da resposta);
+   - primeiro por padrão ("P:"/"R:", "Pergunta:"/"Resposta:", "Pregunta:"/"Respuesta:", "Question:"/"Answer:", pergunta numerada seguida da resposta);
    - se não achar padrão, opcionalmente usa um LLM atrás da interface `PairExtractor` (decisão em aberto 2).
 3. Grava `pairs`, `pairsFound` e `pairsMissingAnswer` e muda para `READY` (ou `FAILED` com uma mensagem em português).
 4. O front mostra a prévia; `POST /decks` com o `importId` cria o deck e os cards e marca o job como `CONSUMED`.

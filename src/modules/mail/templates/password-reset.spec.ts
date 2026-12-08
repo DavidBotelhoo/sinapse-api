@@ -22,6 +22,24 @@ describe('email de redefinicao de senha', () => {
     expect(mail.text).not.toContain('golpe');
   });
 
+  it('sai no idioma pedido', () => {
+    const es = renderPasswordResetEmail({ to: 'a@b.com', resetUrl, locale: 'es-AR' });
+    expect(es.subject).toBe('Restablecer contraseña — Sinapse');
+    expect(es.html).toContain('<html lang="es-AR">');
+    expect(es.text).toContain('Si fuiste vos');
+
+    const en = renderPasswordResetEmail({ to: 'a@b.com', resetUrl, locale: 'en' });
+    expect(en.subject).toBe('Reset your password — Sinapse');
+    expect(en.html).toContain('Reset password');
+    expect(en.html).toContain('doesn&#39;t work');
+    expect(en.text).toContain(resetUrl);
+  });
+
+  it('job sem idioma (enfileirado antes) sai em português', () => {
+    const mail = renderPasswordResetEmail({ to: 'a@b.com', resetUrl });
+    expect(mail.html).toContain('<html lang="pt-BR">');
+  });
+
   it('escapeHtml', () => {
     expect(escapeHtml(`<a href="x">'&'</a>`)).toBe(
       '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;',
