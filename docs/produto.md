@@ -45,7 +45,7 @@ Página pública de divulgação.
   - **Streak:** dias seguidos com pelo menos uma revisão, mais os dias da semana atual marcados.
   - **Cards estudados:** avaliações na semana atual, com a variação contra a semana anterior.
   - **Horas estudadas:** tempo de estudo na semana atual, com as barrinhas por dia.
-  - **Taxa de acerto:** (Difícil + Fácil) ÷ total de avaliações nos últimos 7 dias.
+  - **Taxa de acerto:** (Difícil + Acertei + Fácil) ÷ total de avaliações nos últimos 7 dias.
 - **Últimos decks estudados:** os 4 mais recentes, com "% dominado", e o link **Ver todos**. Cada deck abre a tela de detalhe do deck.
 - Área **Criar novo deck** com "Importar arquivo".
 - **Agenda de revisão:** os próximos 7 dias com a quantidade de cards que vencem em cada um. Ao escolher um dia, aparece a lista de decks; atrasados ficam em coral. Em "Hoje", o botão "Revisar os N de hoje".
@@ -68,12 +68,12 @@ Página pública de divulgação.
 
 1. Mostra a pergunta, com matéria e ano. Sem cronômetro pressionando: o tempo aparece discreto no topo.
 2. O usuário toca no card, no botão "Mostrar resposta" ou aperta Espaço. O card vira e mostra a pergunta pequena em cima e a resposta.
-3. Avalia: **Errei**, **Difícil** ou **Fácil** (teclas 1, 2, 3). Os botões ocupam o lugar do "Mostrar resposta".
+3. Avalia: **Errei**, **Difícil**, **Acertei** ou **Fácil** (teclas 1, 2, 3, 4). Os botões ocupam o lugar do "Mostrar resposta".
 4. Avaliar já avança para o próximo card. No topo: posição ("3 / 20"), barra de progresso e "Sair".
 
 **Fim da sessão**
 
-- Anel com a taxa de acerto, barra dividida Errei/Difícil/Fácil com os números, tempo total, tempo médio por card e streak.
+- Anel com a taxa de acerto, barra dividida Errei/Difícil/Acertei/Fácil com os números, tempo total, tempo médio por card e streak.
 - **Estudar novamente** (os mesmos cards) e **Escolher novos temas** (volta para a escolha).
 - Lista **Para rever** com os cards que a pessoa errou, que voltam em breve pela repetição espaçada.
 - "Voltar ao início".
@@ -153,7 +153,7 @@ Duas abas: **Conta** e **Assinatura**.
 
 ## Regras de negócio
 
-- **Repetição espaçada:** algoritmo FSRS (biblioteca `ts-fsrs`). Errei → `Rating.Again`, Difícil → `Rating.Hard`, Fácil → `Rating.Good`. O estado de revisão é **por usuário e por card**, inclusive em decks da comunidade.
+- **Repetição espaçada:** algoritmo FSRS (biblioteca `ts-fsrs`). Errei → `Rating.Again`, Difícil → `Rating.Hard`, Acertei → `Rating.Good`, Fácil → `Rating.Easy`. O estado de revisão é **por usuário e por card**, inclusive em decks da comunidade.
 - **Situação de um card para o usuário:**
   - **Novo:** nunca estudado.
   - **Revisar hoje:** vence hoje.

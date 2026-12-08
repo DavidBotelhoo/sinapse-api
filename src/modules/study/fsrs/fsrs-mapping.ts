@@ -1,11 +1,12 @@
 import { createEmptyCard, Rating, State, type Card as FsrsCard, type Grade } from 'ts-fsrs';
 import { CardLearningState, ReviewRating } from '../../../generated/prisma/enums';
 
-// Errei -> Again, Dificil -> Hard, Facil -> Good. Nao existe Easy por enquanto.
+// Errei -> Again, Dificil -> Hard, Acertei -> Good, Facil -> Easy.
 const RATING_TO_GRADE: Record<ReviewRating, Grade> = {
   [ReviewRating.AGAIN]: Rating.Again,
   [ReviewRating.HARD]: Rating.Hard,
   [ReviewRating.GOOD]: Rating.Good,
+  [ReviewRating.EASY]: Rating.Easy,
 };
 
 const STATE_TO_PRISMA: Record<State, CardLearningState> = {

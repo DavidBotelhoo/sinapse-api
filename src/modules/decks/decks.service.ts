@@ -572,7 +572,7 @@ export class DecksService {
 
     const totalReviews = reviewAgg.reduce((acc, r) => acc + r._count._all, 0);
     const correctReviews = reviewAgg
-      .filter((r) => r.rating === 'HARD' || r.rating === 'GOOD')
+      .filter((r) => r.rating !== 'AGAIN')
       .reduce((acc, r) => acc + r._count._all, 0);
     const accuracy = totalReviews > 0 ? Math.round((correctReviews * 100) / totalReviews) : null;
 

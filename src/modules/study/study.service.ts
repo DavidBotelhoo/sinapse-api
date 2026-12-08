@@ -49,10 +49,11 @@ const CARD_FOR_SESSION_SELECT = {
   deck: { select: { year: true, subjects: SUBJECTS_SELECT } },
 } as const;
 
-const COUNT_FIELD: Record<ReviewRating, 'againCount' | 'hardCount' | 'goodCount'> = {
+const COUNT_FIELD: Record<ReviewRating, 'againCount' | 'hardCount' | 'goodCount' | 'easyCount'> = {
   [ReviewRating.AGAIN]: 'againCount',
   [ReviewRating.HARD]: 'hardCount',
   [ReviewRating.GOOD]: 'goodCount',
+  [ReviewRating.EASY]: 'easyCount',
 };
 
 interface SessionRow {
@@ -66,6 +67,7 @@ interface SessionRow {
   againCount: number;
   hardCount: number;
   goodCount: number;
+  easyCount: number;
   totalDurationMs: number;
   startedAt: Date;
   finishedAt: Date | null;
@@ -435,12 +437,18 @@ export class StudyService {
           [COUNT_FIELD[dto.rating]]: { increment: 1 },
           totalDurationMs: { increment: durationMs },
         },
-        select: { againCount: true, hardCount: true, goodCount: true, cardIds: true },
+        select: {
+          againCount: true,
+          hardCount: true,
+          goodCount: true,
+          easyCount: true,
+          cardIds: true,
+        },
       });
 
       return {
         next: nextState,
-        reviewed: updated.againCount + updated.hardCount + updated.goodCount,
+        reviewed: updated.againCount + updated.hardCount + updated.goodCount + updated.easyCount,
         total: updated.cardIds.length,
       };
     });
@@ -502,8 +510,9 @@ export class StudyService {
       again: session.againCount,
       hard: session.hardCount,
       good: session.goodCount,
+      easy: session.easyCount,
     };
-    const reviewed = counts.again + counts.hard + counts.good;
+    const reviewed = counts.again + counts.hard + counts.good + counts.easy;
 
     return {
       sessionId: session.id,

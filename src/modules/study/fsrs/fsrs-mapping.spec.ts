@@ -13,15 +13,16 @@ import { applyReview } from './fsrs.service';
 const MIN = 60_000;
 
 describe('mapeamento das notas para o FSRS', () => {
-  it('Errei -> Again, Dificil -> Hard, Facil -> Good', () => {
+  it('Errei -> Again, Dificil -> Hard, Acertei -> Good, Facil -> Easy', () => {
     expect(toGrade(ReviewRating.AGAIN)).toBe(Rating.Again);
     expect(toGrade(ReviewRating.HARD)).toBe(Rating.Hard);
     expect(toGrade(ReviewRating.GOOD)).toBe(Rating.Good);
+    expect(toGrade(ReviewRating.EASY)).toBe(Rating.Easy);
   });
 
-  it('nenhuma nota vira Easy nem Manual', () => {
+  it('cada nota vira uma nota diferente, e nenhuma vira Manual', () => {
     const grades = Object.values(ReviewRating).map(toGrade);
-    expect(grades).not.toContain(Rating.Easy);
+    expect(new Set(grades).size).toBe(grades.length);
     expect(grades).not.toContain(Rating.Manual);
   });
 
@@ -76,7 +77,26 @@ describe('applyReview (ts-fsrs com parametros padrao, sem fuzz)', () => {
     expect(next.lastReview?.toISOString()).toBe(now.toISOString());
   });
 
-  it('Facil duas vezes gradua o card para REVIEW com intervalo em dias', () => {
+  it('card novo + EASY pula o aprendizado: REVIEW com intervalo em dias', () => {
+    const next = applyReview(scheduler, null, ReviewRating.EASY, now);
+    expect(next.state).toBe(CardLearningState.REVIEW);
+    expect(next.scheduledDays).toBeGreaterThanOrEqual(1);
+  });
+
+  it('Facil da mais tempo que Acertei no mesmo card em revisao', () => {
+    const first = applyReview(scheduler, null, ReviewRating.GOOD, now);
+    const second = applyReview(
+      scheduler,
+      first,
+      ReviewRating.GOOD,
+      new Date(now.getTime() + 10 * MIN),
+    );
+    const good = applyReview(scheduler, second, ReviewRating.GOOD, second.due);
+    const easy = applyReview(scheduler, second, ReviewRating.EASY, second.due);
+    expect(easy.scheduledDays).toBeGreaterThan(good.scheduledDays);
+  });
+
+  it('Acertei duas vezes gradua o card para REVIEW com intervalo em dias', () => {
     const first = applyReview(scheduler, null, ReviewRating.GOOD, now);
     const later = new Date(now.getTime() + 10 * MIN);
     const second = applyReview(scheduler, first, ReviewRating.GOOD, later);

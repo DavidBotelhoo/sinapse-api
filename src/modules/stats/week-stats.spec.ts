@@ -21,7 +21,7 @@ describe('computeWeekStats', () => {
     r('2026-11-09T15:00:00Z', ReviewRating.GOOD), // seg 9
     r('2026-11-10T15:00:00Z', ReviewRating.GOOD), // ter 10
     r('2026-11-12T15:00:00Z', ReviewRating.GOOD), // qui 12: depois do "mesmo periodo"
-    r('2026-11-16T01:00:00Z', ReviewRating.GOOD), // dom 15 22:00 em SP (seg em UTC)
+    r('2026-11-16T01:00:00Z', ReviewRating.EASY), // dom 15 22:00 em SP (seg em UTC)
   ];
 
   const stats = computeWeekStats(reviews, SP, now);
@@ -43,7 +43,7 @@ describe('computeWeekStats', () => {
   });
 
   it('taxa de acerto dos ultimos 7 dias (hoje e os 6 anteriores)', () => {
-    // De qui 12 00:00 local em diante: GOOD (qui 12), GOOD (dom 15), GOOD, AGAIN, HARD -> 4/5.
+    // De qui 12 00:00 local em diante: GOOD (qui 12), EASY (dom 15), GOOD, AGAIN, HARD -> 4/5.
     expect(stats.accuracy7d).toBe(80);
   });
 

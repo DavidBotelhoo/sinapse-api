@@ -204,12 +204,12 @@ describe('Estudo: sessao inteira + estatisticas e agenda (e2e)', () => {
     const missingGet = await a.get(`/v1/study/sessions/${randomUUID()}`);
     expect(missingGet.status).toBe(404);
 
-    // --- Avaliacoes: Errei, Dificil, Facil, Facil ---
+    // --- Avaliacoes: Errei, Dificil, Acertei, Facil ---
     const ratings = [
       { rating: 'AGAIN', durationMs: 999_999 }, // passa de 5 min: conta 5 min
       { rating: 'HARD', durationMs: 12_000 },
       { rating: 'GOOD', durationMs: 8_000 },
-      { rating: 'GOOD', durationMs: 10_000 },
+      { rating: 'EASY', durationMs: 10_000 },
     ];
     const before = Date.now();
     for (const [i, r] of ratings.entries()) {
@@ -293,7 +293,7 @@ describe('Estudo: sessao inteira + estatisticas e agenda (e2e)', () => {
       sessionId,
       total: 4,
       reviewed: 4,
-      counts: { again: 1, hard: 1, good: 2 },
+      counts: { again: 1, hard: 1, good: 1, easy: 1 },
       accuracyPct: 75,
       totalDurationMs: 330_000,
       avgDurationMs: 82_500,
@@ -360,8 +360,14 @@ describe('Estudo: sessao inteira + estatisticas e agenda (e2e)', () => {
     const agenda = await a.get('/v1/me/agenda?days=7');
     expect(agenda.status).toBe(200);
     expect(agenda.body.days).toHaveLength(7);
-    // Os 4 cards voltam em minutos: todos dentro da janela de 7 dias.
-    expect(agenda.body.total).toBe(4);
+    // Errei, Dificil e Acertei voltam em minutos; Facil num card novo pula o aprendizado e
+    // volta em mais de 7 dias, fora da janela.
+    const easyState = await prisma.cardState.findUniqueOrThrow({
+      where: { userId_cardId: { userId: userA, cardId: cardIds[3]! } },
+    });
+    expect(easyState.state).toBe(CardLearningState.REVIEW);
+    expect(easyState.scheduledDays).toBeGreaterThan(7);
+    expect(agenda.body.total).toBe(3);
     expect(agenda.body.days[0].overdue).toBe(0);
     expect(agenda.body.date).toBe(agenda.body.days[0].date);
     for (const deck of agenda.body.decks as Array<{ id: string; overdueSince: string | null }>) {

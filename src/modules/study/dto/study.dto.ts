@@ -192,7 +192,10 @@ export class CreateReviewDto {
   @IsUUID('4', { message: 'Card inválido.' })
   cardId!: string;
 
-  @ApiProperty({ enum: ReviewRating, description: 'Errei = AGAIN, Dificil = HARD, Facil = GOOD.' })
+  @ApiProperty({
+    enum: ReviewRating,
+    description: 'Errei = AGAIN, Dificil = HARD, Acertei = GOOD, Facil = EASY.',
+  })
   @IsEnum(ReviewRating, { message: 'Avaliação inválida.' })
   rating!: ReviewRating;
 
@@ -223,7 +226,8 @@ export class ReviewResultDto {
 export class RatingCountsDto {
   @ApiProperty({ example: 4, description: 'Errei.' }) again!: number;
   @ApiProperty({ example: 6, description: 'Dificil.' }) hard!: number;
-  @ApiProperty({ example: 10, description: 'Facil.' }) good!: number;
+  @ApiProperty({ example: 8, description: 'Acertei.' }) good!: number;
+  @ApiProperty({ example: 2, description: 'Facil.' }) easy!: number;
 }
 
 export class SessionStreakDto {
