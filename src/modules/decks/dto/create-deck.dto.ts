@@ -1,24 +1,79 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsEnum,
   IsInt,
+  IsOptional,
   IsString,
   IsUUID,
   Max,
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import { DeckVisibility } from '../../../generated/prisma/enums';
 
-export class CreateDeckDto {
+/** Cards por deck criado de uma vez. Cobre PDFs grandes sem deixar o corpo sem limite. */
+export const MAX_DECK_CARDS = 3000;
+/** Arquivos importados num mesmo deck novo. */
+export const MAX_DECK_IMPORTS = 10;
+
+const trim = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim() : value;
+
+// Um card como ficou na tela de criar deck: escrito a mao ou vindo de um arquivo (e talvez
+// editado). Resposta vazia continua valendo, como nos pares do arquivo sem resposta.
+export class CreateDeckCardDto {
   @ApiProperty()
+  @IsString({ message: 'Informe a pergunta.' })
+  @Transform(trim)
+  @MinLength(1, { message: 'Informe a pergunta.' })
+  @MaxLength(4000)
+  question!: string;
+
+  @ApiProperty()
+  @IsString({ message: 'Informe a resposta.' })
+  @Transform(trim)
+  @MaxLength(8000)
+  answer!: string;
+}
+
+export class CreateDeckDto {
+  @ApiPropertyOptional({
+    deprecated: true,
+    description: 'Um arquivo so, com os cards dele. Use importIds e cards.',
+  })
+  @IsOptional()
   @IsUUID('4', { message: 'Importação inválida.' })
-  importId!: string;
+  importId?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Arquivos usados para montar os cards. Viram CONSUMED junto com o deck; o conteudo vem de cards.',
+  })
+  @IsOptional()
+  @IsArray({ message: 'Importação inválida.' })
+  @ArrayMaxSize(MAX_DECK_IMPORTS, { message: `Use no máximo ${MAX_DECK_IMPORTS} arquivos.` })
+  @IsUUID('4', { each: true, message: 'Importação inválida.' })
+  importIds?: string[];
+
+  @ApiPropertyOptional({
+    type: [CreateDeckCardDto],
+    description:
+      'Os cards do deck, na ordem. Sem cards, o deck sai dos pares dos arquivos como vieram.',
+  })
+  @IsOptional()
+  @IsArray({ message: 'Adicione ao menos um card.' })
+  @ArrayMinSize(1, { message: 'Adicione ao menos um card.' })
+  @ArrayMaxSize(MAX_DECK_CARDS, { message: `Use no máximo ${MAX_DECK_CARDS} cards por vez.` })
+  @ValidateNested({ each: true })
+  @Type(() => CreateDeckCardDto)
+  cards?: CreateDeckCardDto[];
 
   @ApiProperty({ example: 'Cardio — Insuficiencia cardiaca' })
   @IsString({ message: 'Informe um nome.' })
