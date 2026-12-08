@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum, IsOptional, IsString, IsTimeZone, MaxLength, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { ThemePreference } from '../../../generated/prisma/enums';
+import { LanguagePreference, ThemePreference } from '../../../generated/prisma/enums';
 
 export class UpdateMeDto {
   @ApiProperty({ required: false, example: 'Davi' })
@@ -24,6 +24,17 @@ export class UpdateMeDto {
   @IsOptional()
   @IsEnum(ThemePreference, { message: 'Tema inválido.' })
   theme?: ThemePreference;
+
+  @ApiProperty({
+    required: false,
+    enum: LanguagePreference,
+    enumName: 'LanguagePreference',
+    example: LanguagePreference.ES_AR,
+    description: 'SYSTEM segue o idioma do dispositivo.',
+  })
+  @IsOptional()
+  @IsEnum(LanguagePreference, { message: 'Idioma inválido.' })
+  language?: LanguagePreference;
 
   @ApiProperty({ required: false, example: 'America/Sao_Paulo' })
   @IsOptional()

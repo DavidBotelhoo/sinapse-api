@@ -92,6 +92,27 @@ describe('Foto de perfil (e2e)', () => {
     expect(again.body.avatarUrl).toBeNull();
   });
 
+  it('idioma: comeca em SYSTEM, salva a escolha e recusa valor desconhecido', async () => {
+    const agent = request.agent(app.getHttpServer());
+    const login = await agent
+      .post('/v1/auth/login')
+      .set('Origin', ORIGIN)
+      .send({ email, password: 'senha-super-forte' });
+    expect(login.status).toBe(200);
+    expect(login.body.language).toBe('SYSTEM');
+
+    const ok = await agent.patch('/v1/me').set('Origin', ORIGIN).send({ language: 'ES_AR' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.language).toBe('ES_AR');
+
+    const me = await agent.get('/v1/me');
+    expect(me.body.language).toBe('ES_AR');
+
+    const bad = await agent.patch('/v1/me').set('Origin', ORIGIN).send({ language: 'FR' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   // Todas as requisicoes do teste saem do mesmo IP, como as paginas montadas no servidor do
   // web: cada conta tem o proprio limite, e quem estoura nao bloqueia a outra.
   it('limite de requisicoes por conta: outra conta no mesmo IP nao herda o bloqueio', async () => {

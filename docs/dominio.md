@@ -41,7 +41,7 @@ Todos retornam JSON em camelCase, com datas em ISO-8601 UTC e IDs UUID. Listas u
 | Método e rota | O que faz |
 | --- | --- |
 | `GET /me` | Perfil (sem o hash da senha), `passwordChangedAt` + resumo da assinatura |
-| `PATCH /me` | firstName, lastName, theme, timezone |
+| `PATCH /me` | firstName, lastName, theme, language (`SYSTEM` segue o idioma do dispositivo; `PT_BR`, `ES_AR` ou `EN` vale em qualquer aparelho), timezone |
 | `POST /me/avatar` | multipart, imagem até 5 MB → recorte quadrado de 256px e 64px. Servidas em `/uploads/avatars/<arquivo>` (fora do `/v1`): a de 64px é pública (a que os outros veem); a de 256px só a própria pessoa baixa, pelo cookie de sessão (os outros e quem não está logado recebem 404) |
 | `POST /me/password` | senha atual + nova |
 

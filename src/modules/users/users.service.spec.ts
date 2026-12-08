@@ -119,4 +119,21 @@ describe('UsersService.updateMe', () => {
     );
     expect(mapper.toMeResponse).toHaveBeenCalled();
   });
+
+  it('grava o idioma escolhido', async () => {
+    const prisma = makePrisma({
+      update: jest.fn().mockResolvedValue({ id: 'u1', language: 'ES_AR' }),
+    });
+    const svc = new UsersService(
+      prisma as never,
+      new PasswordService(),
+      makeTokens() as never,
+      makeMapper() as never,
+    );
+
+    await svc.updateMe('u1', { language: 'ES_AR' });
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { language: 'ES_AR' } }),
+    );
+  });
 });
