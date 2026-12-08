@@ -91,14 +91,16 @@ Página pública de divulgação.
 
 **Criar deck (`/flashcards/novo`)**
 
-1. **Arquivo:** arrastar ou escolher um **PDF ou Word** (.pdf ou .docx, até 20 MB). Mostra a leitura com progresso, depois "48 perguntas com resposta encontradas" ou o aviso "46 prontas · 2 perguntas sem resposta".
-2. **Prévia dos cards:** os primeiros pares lidos; os que vieram sem resposta ficam destacados em amarelo. Link para revisar e editar todos antes de criar.
-3. **Detalhes:**
-   - **Nome do deck**, sugerido a partir do nome do arquivo.
+1. **Cards:** dá para montar o deck de dois jeitos, misturados à vontade, antes de salvar:
+   - **Importar arquivo:** arrastar ou escolher um **PDF ou Word** (.pdf ou .docx, até 20 MB). Mostra a leitura com progresso, depois "48 perguntas com resposta encontradas" ou o aviso "46 prontas · 2 perguntas sem resposta". Pode enviar mais de um arquivo; os cards de cada um entram no fim da lista. Tirar o arquivo tira os cards dele.
+   - **Escrever card:** abre um card em branco (pergunta e resposta) no fim da lista.
+   - **Lista de cards:** todos os cards, os escritos e os lidos dos arquivos, com número e origem ("Do arquivo"). Qualquer um pode ser editado ou removido antes de criar. Os que vieram do arquivo sem resposta ficam destacados em amarelo. A lista mostra 10 cards por página; escrever um card leva à última página, e um card pela metade ao tentar criar leva à página dele.
+2. **Detalhes:**
+   - **Nome do deck**, sugerido a partir do nome do primeiro arquivo.
    - **Ano do curso** (um).
    - **Matérias** (uma ou mais), com as mais usadas visíveis e busca para as outras.
    - **Visibilidade:** Privado (padrão) ou Público, com a explicação de que o público aparece na Comunidade com o primeiro nome.
-4. **Criar deck**, válido só com arquivo lido, nome, ano e ao menos uma matéria. Enquanto falta algo, uma linha diz o quê.
+3. **Criar deck**, válido com ao menos um card (nenhum arquivo ainda em leitura e nenhum card escrito pela metade), nome, ano e ao menos uma matéria. Enquanto falta algo, uma linha diz o quê.
 
 ## 7. Detalhe do deck
 

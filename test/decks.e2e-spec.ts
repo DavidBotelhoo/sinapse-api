@@ -21,6 +21,7 @@ describe('Decks + Imports flow (e2e)', () => {
   const email = `e2e-decks-${uniqueSuffix}@test.sinapse.local`;
   const email2 = `e2e-decks2-${uniqueSuffix}@test.sinapse.local`;
   const ownerEmail = `e2e-decks-owner-${uniqueSuffix}@test.sinapse.local`;
+  const builderEmail = `e2e-decks-builder-${uniqueSuffix}@test.sinapse.local`;
   const password = 'senha-super-forte';
   let subjectIds: string[] = [];
 
@@ -48,7 +49,7 @@ describe('Decks + Imports flow (e2e)', () => {
   });
 
   afterAll(async () => {
-    for (const address of [email, email2, ownerEmail]) {
+    for (const address of [email, email2, ownerEmail, builderEmail]) {
       const user = await prisma.user.findUnique({ where: { email: address } });
       if (user) {
         await prisma.deck.deleteMany({ where: { ownerId: user.id } });
@@ -351,6 +352,107 @@ describe('Decks + Imports flow (e2e)', () => {
     const course = await request(app.getHttpServer()).get('/v1/courses/nao-existe');
     expect(course.status).toBe(404);
     expect(course.body.error.code).toBe('COURSE_NOT_FOUND');
+  });
+
+  it('criar deck com os cards da tela: escritos a mao, de varios arquivos e editados', async () => {
+    const agent = request.agent(app.getHttpServer());
+    const reg = await agent
+      .post('/v1/auth/register')
+      .set('Origin', ORIGIN)
+      .send({ firstName: 'Bia', lastName: 'E2E', email: builderEmail, password });
+    expect(reg.status).toBe(201);
+    const me = await prisma.user.findUniqueOrThrow({ where: { email: builderEmail } });
+    const storage = app.get(StorageService);
+    const base = { year: 3, subjectIds, visibility: 'PRIVATE' };
+
+    // So escritos a mao, sem arquivo.
+    const manual = await agent
+      .post('/v1/decks')
+      .set('Origin', ORIGIN)
+      .send({
+        ...base,
+        name: 'Patologia a mao',
+        cards: [{ question: '  O que e necrose?  ', answer: 'Morte celular.' }],
+      });
+    expect(manual.status).toBe(201);
+    expect(manual.body.cardCount).toBe(1);
+    const manualCards = await prisma.card.findMany({ where: { deckId: manual.body.id } });
+    expect(manualCards.map((c) => [c.question, c.answer])).toEqual([
+      ['O que e necrose?', 'Morte celular.'],
+    ]);
+
+    // Dois arquivos + cards a mao, com um par do arquivo editado e outro removido: vale o que
+    // veio em cards, na ordem, e os dois arquivos viram CONSUMED e saem do storage.
+    const keys = [`imports/e2e-b1-${uniqueSuffix}.pdf`, `imports/e2e-b2-${uniqueSuffix}.pdf`];
+    for (const key of keys) {
+      await storage.putObject({
+        key,
+        body: Buffer.from('%PDF-1.7'),
+        contentType: 'application/pdf',
+      });
+    }
+    const importIds = [await readyImport(me.id, keys[0]!), await readyImport(me.id, keys[1]!)];
+    const mixed = await agent
+      .post('/v1/decks')
+      .set('Origin', ORIGIN)
+      .send({
+        ...base,
+        name: 'Misto',
+        importIds,
+        cards: [
+          { question: 'P1 editada?', answer: 'R1' },
+          { question: 'Escrita a mao?', answer: 'Sim' },
+          { question: 'P2?', answer: '' },
+        ],
+      });
+    expect(mixed.status).toBe(201);
+    expect(mixed.body.cardCount).toBe(3);
+    const mixedCards = await prisma.card.findMany({
+      where: { deckId: mixed.body.id },
+      orderBy: { position: 'asc' },
+    });
+    expect(mixedCards.map((c) => [c.position, c.question, c.answer])).toEqual([
+      [1, 'P1 editada?', 'R1'],
+      [2, 'Escrita a mao?', 'Sim'],
+      [3, 'P2?', ''],
+    ]);
+    const jobs = await prisma.importJob.findMany({ where: { id: { in: importIds } } });
+    expect(jobs.map((j) => j.status)).toEqual([ImportStatus.CONSUMED, ImportStatus.CONSUMED]);
+    for (const key of keys) await expect(storage.getObject(key)).rejects.toThrow();
+
+    // Arquivo ja usado num deck nao entra em outro.
+    const reused = await agent
+      .post('/v1/decks')
+      .set('Origin', ORIGIN)
+      .send({
+        ...base,
+        name: 'De novo',
+        importIds: [importIds[0]],
+        cards: [{ question: 'x', answer: 'y' }],
+      });
+    expect(reused.status).toBe(409);
+    expect(reused.body.error.code).toBe('IMPORT_ALREADY_USED');
+
+    // Sem cards nem arquivo, lista vazia e pergunta em branco: 400 com o campo certo.
+    const none = await agent
+      .post('/v1/decks')
+      .set('Origin', ORIGIN)
+      .send({ ...base, name: 'Vazio' });
+    expect(none.status).toBe(400);
+    expect(none.body.error.fields).toEqual({ cards: 'Adicione ao menos um card.' });
+    const empty = await agent
+      .post('/v1/decks')
+      .set('Origin', ORIGIN)
+      .send({ ...base, name: 'Vazio', cards: [] });
+    expect(empty.status).toBe(400);
+    expect(empty.body.error.fields).toEqual({ cards: 'Adicione ao menos um card.' });
+    const blank = await agent
+      .post('/v1/decks')
+      .set('Origin', ORIGIN)
+      .send({ ...base, name: 'Branco', cards: [{ question: '   ', answer: 'R' }] });
+    expect(blank.status).toBe(400);
+    expect(blank.body.error.fields).toEqual({ 'cards.0.question': 'Informe a pergunta.' });
+    expect(await prisma.deck.count({ where: { ownerId: me.id } })).toBe(2);
   });
 
   it('GET /v1/courses/medicina devolve as 40 materias', async () => {

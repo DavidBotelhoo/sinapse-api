@@ -23,6 +23,9 @@ export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix('v1', {
     exclude: [{ path: `${AVATAR_FILES_PATH}/:file`, method: RequestMethod.GET }],
   });
+  // Criar deck manda todos os cards de uma vez (os de um PDF grande passam fácil dos 100 kB
+  // padrão). 5 MB cobre os 3000 cards que POST /decks aceita, com textos de tamanho normal.
+  app.useBodyParser('json', { limit: '5mb' });
   app.use(cookieParser());
 
   app.enableCors({

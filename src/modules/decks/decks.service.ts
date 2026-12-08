@@ -60,6 +60,14 @@ const importAlreadyUsed = (): AppException =>
     status: HttpStatus.CONFLICT,
   });
 
+const noCards = (): AppException =>
+  new AppException({
+    code: ErrorCode.VALIDATION_ERROR,
+    message: 'Dados inválidos.',
+    status: HttpStatus.BAD_REQUEST,
+    fields: { cards: 'Adicione ao menos um card.' },
+  });
+
 const deckNotFound = (): AppException =>
   new AppException({
     code: ErrorCode.DECK_NOT_FOUND,
@@ -187,17 +195,31 @@ export class DecksService {
     return out;
   }
 
+  // O deck nasce com os cards montados na tela (escritos a mao, vindos de arquivos e editados),
+  // na ordem em que vieram. Os arquivos usados viram CONSUMED na mesma transacao. Sem `cards`
+  // (cliente antigo), os cards sao os pares dos arquivos como foram lidos.
   async create(userId: string, dto: CreateDeckDto): Promise<DeckDetailDto> {
-    const importJob = await this.loadReadyImport(userId, dto.importId);
+    const importIds = [
+      ...new Set([...(dto.importIds ?? []), ...(dto.importId ? [dto.importId] : [])]),
+    ];
+    if (!dto.cards && importIds.length === 0) throw noCards();
+
+    const importJobs: Array<{ id: string; fileKey: string; pairs: unknown }> = [];
+    for (const importId of importIds) {
+      importJobs.push(await this.loadReadyImport(userId, importId));
+    }
 
     await this.assertCourseSubjects(userId, dto.subjectIds);
-    const pairs = this.pairsFromImport(importJob.pairs);
+    const pairs: ImportPair[] =
+      dto.cards ?? importJobs.flatMap((job) => this.pairsFromImport(job.pairs));
 
     const courseId = await this.resolveCourseId(userId);
     const now = new Date();
 
     const deck = await this.prisma.$transaction(async (tx) => {
-      await this.consumeImport(tx, importJob.id);
+      for (const job of importJobs) {
+        await this.consumeImport(tx, job.id);
+      }
       const created = await tx.deck.create({
         data: {
           ownerId: userId,
@@ -223,7 +245,7 @@ export class DecksService {
       return created;
     });
 
-    await this.discardImportFile(importJob.fileKey);
+    await Promise.all(importJobs.map((job) => this.discardImportFile(job.fileKey)));
     const timezone = await loadUserTimezone(this.prisma, userId);
     return this.detailFor(userId, timezone, deck);
   }

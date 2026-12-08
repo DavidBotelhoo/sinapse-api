@@ -57,7 +57,7 @@ Todos retornam JSON em camelCase, com datas em ISO-8601 UTC e IDs UUID. Listas u
 | --- | --- |
 | `GET /decks` | `scope=all\|mine\|community\|favorites`, `year[]`, `subjectIds[]`, `q`, `cursor`. Abas de Flashcards. Cada item: ano, matérias, nome, `cardCount`, `isMine`, `visibility` (se é seu), dono `{ firstName, avatarUrl }` (se é da comunidade), `isFavorite`, `dueToday`, `overdue`, `masteryPct`. A resposta traz também `counts { all, mine, community, favorites }` com os mesmos filtros |
 | `GET /decks/recent?limit=4` | Últimos decks estudados (pela última avaliação) |
-| `POST /decks` | importId, name, year, subjectIds, visibility → cria deck e cards numa transação |
+| `POST /decks` | name, year, subjectIds, visibility, `cards[]` (`{ question, answer }`, 1 a 3000, na ordem da tela) e `importIds[]` (arquivos usados, até 10) → cria deck e cards numa transação e marca os arquivos como `CONSUMED`. `importId` sozinho, sem `cards` (cliente antigo), ainda cria com os pares do arquivo |
 | `GET /decks/:id` | Detalhe (se for do usuário ou salvo por ele): `isMine`, `isSaved`, `isFavorite`, `saveCount`, `contentUpdatedAt`, dono e `myStats { masteryPct, dueToday, overdue, newCount, masteredCount, accuracy }` (`accuracy` nula sem avaliações) |
 | `PATCH /decks/:id` | name, year, subjectIds, visibility (só o dono) |
 | `DELETE /decks/:id` | Exclusão lógica (só o dono) |
@@ -142,7 +142,7 @@ Todos os cálculos de data usam o `timezone` do usuário. A semana vai de segund
    - primeiro por padrão ("P:"/"R:", "Pergunta:"/"Resposta:", "Pregunta:"/"Respuesta:", "Question:"/"Answer:", pergunta numerada seguida da resposta);
    - se não achar padrão, opcionalmente usa um LLM atrás da interface `PairExtractor` (decisão em aberto 2).
 3. Grava `pairs`, `pairsFound` e `pairsMissingAnswer` e muda para `READY` (ou `FAILED` com uma mensagem em português).
-4. O front mostra a prévia; `POST /decks` com o `importId` cria o deck e os cards e marca o job como `CONSUMED`.
+4. O front põe os pares na lista de cards da tela de criar deck, onde podem ser editados, removidos ou somados a cards escritos à mão e a outros arquivos; `POST /decks` com `cards` e `importIds` cria o deck e marca os jobs como `CONSUMED`.
 5. Arquivos e jobs não consumidos são apagados depois de 24 h (job agendado).
 
 ## Assinatura
