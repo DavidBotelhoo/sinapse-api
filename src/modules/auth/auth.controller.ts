@@ -112,8 +112,10 @@ export class AuthController {
   @ApiBody({ type: ForgotPasswordDto })
   @ApiNoContentResponse({ description: 'Pedido recebido (resposta uniforme).' })
   @ApiResponse({ status: HttpStatus.BAD_REQUEST, type: ErrorResponseDto })
-  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<void> {
-    await this.auth.forgotPassword(dto);
+  async forgotPassword(@Body() dto: ForgotPasswordDto, @Req() req: Request): Promise<void> {
+    // O Accept-Language do navegador decide o idioma do email quando a conta está em
+    // "Padrão (do sistema)".
+    await this.auth.forgotPassword(dto, req.headers['accept-language']);
   }
 
   @Post('reset-password')

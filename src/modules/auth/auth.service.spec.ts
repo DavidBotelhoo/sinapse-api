@@ -227,7 +227,9 @@ describe('AuthService', () => {
 
     it('enfileira email quando usuario existe', async () => {
       const prisma = makePrisma({
-        findUnique: jest.fn().mockResolvedValue({ id: 'u1', firstName: 'Davi', email: 'a@b.com' }),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 'u1', firstName: 'Davi', email: 'a@b.com', language: 'SYSTEM' }),
       });
       const mail = makeMail();
       const svc = new AuthService(
@@ -238,13 +240,35 @@ describe('AuthService', () => {
         mail as never,
         makeConfig(),
       );
-      await svc.forgotPassword({ email: 'a@b.com' });
+      await svc.forgotPassword({ email: 'a@b.com' }, 'en-US,en;q=0.9');
       expect(prisma.passwordReset.create).toHaveBeenCalled();
       // Sem o nome: o email nao leva nada digitado pelo usuario.
       expect(mail.enqueuePasswordReset).toHaveBeenCalledWith({
         to: 'a@b.com',
         resetUrl: expect.stringContaining('/redefinir-senha?token='),
+        locale: 'en',
       });
+    });
+
+    it('o idioma escolhido na conta vale mais que o do navegador', async () => {
+      const prisma = makePrisma({
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 'u1', firstName: 'Davi', email: 'a@b.com', language: 'ES_AR' }),
+      });
+      const mail = makeMail();
+      const svc = new AuthService(
+        prisma as never,
+        new PasswordService(),
+        makeTokens() as never,
+        makeUserMapper() as never,
+        mail as never,
+        makeConfig(),
+      );
+      await svc.forgotPassword({ email: 'a@b.com' }, 'pt-BR');
+      expect(mail.enqueuePasswordReset).toHaveBeenCalledWith(
+        expect.objectContaining({ locale: 'es-AR' }),
+      );
     });
   });
 
