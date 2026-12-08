@@ -89,7 +89,7 @@ Todos retornam JSON em camelCase, com datas em ISO-8601 UTC e IDs UUID. Listas u
 | --- | --- |
 | `GET /study/overview` | "Revisão de hoje" (`dueToday`, `overdue`, `deckCount`, `estimatedMinutes`) e as opções da tela Estudar: por matéria e por deck, com `cardCount`, `dueToday`, `overdue` e o ano |
 | `POST /study/sessions` | `deckIds` e/ou `subjectIds`, `limit` (10, 20, 30 ou nulo = todos; padrão 20), `order` (`DUE_FIRST` padrão, `SHUFFLE`). Também aceita `mode=today` para a "Revisão de hoje" → `{ sessionId, cards, total }` |
-| `POST /study/sessions/:id/reviews` | cardId, rating (`AGAIN`/`HARD`/`GOOD`), durationMs → atualiza CardState e grava ReviewLog |
+| `POST /study/sessions/:id/reviews` | cardId, rating (`AGAIN`/`HARD`/`GOOD`/`EASY`), durationMs → atualiza CardState e grava ReviewLog |
 | `POST /study/sessions/:id/finish` | Fecha e devolve o resumo: contagem por nota, taxa de acerto, tempo total e médio, streak (e se aumentou) e os cards errados ("Para rever") |
 | `POST /study/sessions/:id/repeat` | Nova sessão com os mesmos cards ("Estudar novamente") |
 
@@ -120,7 +120,7 @@ Todos os cálculos de data usam o `timezone` do usuário. A semana vai de segund
 - **Streak:** dias consecutivos com ao menos um `ReviewLog`, contando para trás a partir de hoje. Se hoje ainda não tem revisão, comece de ontem (a sequência só quebra quando o dia acaba).
 - **Cards estudados:** número de `ReviewLog` na semana atual. Variação = (atual − mesmo período da semana anterior) ÷ semana anterior.
 - **Horas estudadas:** soma de `durationMs` na semana atual (cada avaliação já vem limitada a 5 minutos) e o total por dia.
-- **Taxa de acerto:** (`HARD` + `GOOD`) ÷ total de `ReviewLog` nos últimos 7 dias.
+- **Taxa de acerto:** (`HARD` + `GOOD` + `EASY`) ÷ total de `ReviewLog` nos últimos 7 dias.
 - **Agenda:** `CardState.due` agrupado por dia no fuso do usuário, para os decks que ele tem (próprios + salvos). Vencidos de dias anteriores contam em "Hoje", marcados como atrasados.
 - **Situação de um card** (para o usuário): sem `CardState` ou `state = NEW` → `NEW`; `due` antes do início de hoje → `OVERDUE`; `due` hoje → `DUE_TODAY`; `state = REVIEW` e `scheduledDays >= 21` → `MASTERED` (mesmo com `due` no futuro); senão `SCHEDULED` com `dueInDays`.
 - **Domínio de um deck:** cards `MASTERED` ÷ `cardCount`, arredondado.
@@ -131,7 +131,7 @@ Todos os cálculos de data usam o `timezone` do usuário. A semana vai de segund
 ## FSRS
 
 - Biblioteca `ts-fsrs` (exige Node 20+). Uma instância de `fsrs()` com os parâmetros padrão; guarde os parâmetros em config para poder otimizar depois.
-- Mapeamento: Errei → `Rating.Again`, Difícil → `Rating.Hard`, Fácil → `Rating.Good`. Não existe `Easy` por enquanto.
+- Mapeamento: Errei → `Rating.Again`, Difícil → `Rating.Hard`, Acertei → `Rating.Good`, Fácil → `Rating.Easy`. Fácil num card novo pula o aprendizado e já volta em dias.
 - O primeiro estudo de um card cria o `CardState` com `createEmptyCard()`. Depois de cada avaliação, grave o card devolvido pelo `ts-fsrs` e o `ReviewLog` na mesma transação.
 - Não confie no relógio do cliente: o `now` é o do servidor. O `durationMs` vem do cliente, limitado entre 0 e 300000.
 

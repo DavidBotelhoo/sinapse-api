@@ -31,11 +31,12 @@ enum DeckVisibility {
   PUBLIC
 }
 
-// Errei → AGAIN, Difícil → HARD, Fácil → GOOD (Rating.Again / Hard / Good do ts-fsrs)
+// Errei → AGAIN, Difícil → HARD, Acertei → GOOD, Fácil → EASY (Rating.Again / Hard / Good / Easy do ts-fsrs)
 enum ReviewRating {
   AGAIN
   HARD
   GOOD
+  EASY
 }
 
 // Espelha State do ts-fsrs
@@ -288,6 +289,7 @@ model StudySession {
   againCount      Int        @default(0)
   hardCount       Int        @default(0)
   goodCount       Int        @default(0)
+  easyCount       Int        @default(0)
   totalDurationMs Int        @default(0)
   startedAt       DateTime   @default(now())
   finishedAt      DateTime?

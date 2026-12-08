@@ -31,13 +31,14 @@ export function weekStatsWindowStart(timezone: string, now: Date): Date {
 }
 
 function emptyCounts(): RatingCounts {
-  return { again: 0, hard: 0, good: 0 };
+  return { again: 0, hard: 0, good: 0, easy: 0 };
 }
 
 function addRating(counts: RatingCounts, rating: ReviewRating): void {
   if (rating === ReviewRating.AGAIN) counts.again += 1;
   else if (rating === ReviewRating.HARD) counts.hard += 1;
-  else counts.good += 1;
+  else if (rating === ReviewRating.GOOD) counts.good += 1;
+  else counts.easy += 1;
 }
 
 // Calcula os cards da tela Inicio a partir das avaliacoes desde a segunda-feira da semana anterior.

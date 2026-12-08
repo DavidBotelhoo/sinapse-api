@@ -1,12 +1,14 @@
-// Taxa de acerto = (Dificil + Facil) / total de avaliacoes, em % inteiro. Null sem avaliacoes.
+// Taxa de acerto = (Dificil + Acertei + Facil) / total de avaliacoes, em % inteiro. Null sem avaliacoes.
 export interface RatingCounts {
   again: number;
   hard: number;
   good: number;
+  easy: number;
 }
 
 export function accuracyPct(counts: RatingCounts): number | null {
-  const total = counts.again + counts.hard + counts.good;
+  const right = counts.hard + counts.good + counts.easy;
+  const total = counts.again + right;
   if (total === 0) return null;
-  return Math.round(((counts.hard + counts.good) * 100) / total);
+  return Math.round((right * 100) / total);
 }
