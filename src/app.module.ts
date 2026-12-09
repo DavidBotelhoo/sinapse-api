@@ -11,6 +11,7 @@ import { UsersModule } from './modules/users/users.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { DecksModule } from './modules/decks/decks.module';
+import { CardImagesModule } from './modules/card-images/card-images.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { StudyModule } from './modules/study/study.module';
 import { StatsModule } from './modules/stats/stats.module';
@@ -33,6 +34,7 @@ import { BillingModule } from './modules/billing/billing.module';
     StorageModule,
     CatalogModule,
     DecksModule,
+    CardImagesModule,
     ImportsModule,
     StudyModule,
     StatsModule,

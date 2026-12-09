@@ -34,6 +34,11 @@ import { FsrsService } from './fsrs/fsrs.service';
 import type { StoredCardState } from './fsrs/fsrs-mapping';
 import { buildSessionQueue, shuffled, type SessionCandidate } from './session-builder';
 import { sessionSubjects, type SubjectRef } from './session-subjects';
+import {
+  CARD_IMAGES_SELECT,
+  CardImagesService,
+  type CardImageRow,
+} from '../card-images/card-images.service';
 
 const DEFAULT_LIMIT = 20;
 
@@ -46,6 +51,7 @@ const CARD_FOR_SESSION_SELECT = {
   deckId: true,
   question: true,
   answer: true,
+  ...CARD_IMAGES_SELECT,
   deck: { select: { year: true, subjects: SUBJECTS_SELECT } },
 } as const;
 
@@ -95,6 +101,7 @@ export class StudyService {
     private readonly fsrs: FsrsService,
     private readonly stats: StatsService,
     private readonly storage: StorageService,
+    private readonly images: CardImagesService,
   ) {}
 
   // ----------------- GET /study/overview -----------------
@@ -650,6 +657,8 @@ export class StudyService {
     deckId: string;
     question: string;
     answer: string;
+    questionImage: CardImageRow | null;
+    answerImage: CardImageRow | null;
     deck: { year: number; subjects: Array<{ subject: SubjectRef }> };
   }): Omit<StudyCardDto, 'status'> {
     return {
@@ -657,6 +666,7 @@ export class StudyService {
       deckId: card.deckId,
       question: card.question,
       answer: card.answer,
+      ...this.images.imagesOf(card),
       year: card.deck.year,
       subjects: card.deck.subjects.map((s) => s.subject),
     };

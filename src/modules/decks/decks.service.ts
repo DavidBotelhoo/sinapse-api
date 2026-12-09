@@ -8,6 +8,8 @@ import type { Prisma } from '../../generated/prisma/client';
 import { ImportStatus } from '../../generated/prisma/enums';
 import { resolveUserCourseId } from '../catalog/user-course';
 import { StorageService } from '../storage/storage.service';
+import { CardImagesService } from '../card-images/card-images.service';
+import { questionRequired } from './cards.service';
 import { PUBLIC_OWNER_SELECT, toPublicOwner } from '../users/public-owner';
 import { CardStatusService } from './card-status.service';
 import { accessibleDeckWhere } from './deck-access';
@@ -78,6 +80,8 @@ const deckNotFound = (): AppException =>
 interface ImportPair {
   question: string;
   answer: string | null;
+  questionImageId?: string | null;
+  answerImageId?: string | null;
 }
 
 @Injectable()
@@ -88,6 +92,7 @@ export class DecksService {
     private readonly prisma: PrismaService,
     private readonly cardStatus: CardStatusService,
     private readonly storage: StorageService,
+    private readonly images: CardImagesService,
   ) {}
 
   async list(
@@ -212,6 +217,13 @@ export class DecksService {
     await this.assertCourseSubjects(userId, dto.subjectIds);
     const pairs: ImportPair[] =
       dto.cards ?? importJobs.flatMap((job) => this.pairsFromImport(job.pairs));
+    // Pergunta so com imagem vale; sem texto nem imagem, nao.
+    const blank = pairs.findIndex((p) => !p.question && !p.questionImageId);
+    if (blank >= 0) throw questionRequired(`cards.${blank}.question`);
+    await this.images.assertAttachable(
+      userId,
+      pairs.flatMap((p) => [p.questionImageId, p.answerImageId]),
+    );
 
     const courseId = await this.resolveCourseId(userId);
     const now = new Date();
@@ -237,6 +249,8 @@ export class DecksService {
               question: p.question,
               answer: p.answer ?? '',
               position: index + 1,
+              questionImageId: p.questionImageId ?? null,
+              answerImageId: p.answerImageId ?? null,
             })),
           },
         },

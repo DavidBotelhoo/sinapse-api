@@ -11,6 +11,7 @@ import {
 } from 'class-validator';
 import { ReviewRating, StudyOrder } from '../../../generated/prisma/enums';
 import { DeckOwnerDto, DeckSubjectDto } from '../../decks/dto/common.dto';
+import { CardImageDto } from '../../card-images/dto/card-image.dto';
 
 const CARD_STATUSES = ['NEW', 'DUE_TODAY', 'OVERDUE', 'SCHEDULED', 'MASTERED'] as const;
 type CardStatusValue = (typeof CARD_STATUSES)[number];
@@ -140,6 +141,8 @@ export class StudyCardDto {
   @ApiProperty() deckId!: string;
   @ApiProperty() question!: string;
   @ApiProperty() answer!: string;
+  @ApiProperty({ type: CardImageDto, nullable: true }) questionImage!: CardImageDto | null;
+  @ApiProperty({ type: CardImageDto, nullable: true }) answerImage!: CardImageDto | null;
   @ApiProperty({ example: 2 }) year!: number;
   @ApiProperty({ type: DeckSubjectDto, isArray: true }) subjects!: DeckSubjectDto[];
   @ApiProperty({
@@ -241,6 +244,8 @@ export class ToReviewCardDto {
   @ApiProperty() deckId!: string;
   @ApiProperty() question!: string;
   @ApiProperty() answer!: string;
+  @ApiProperty({ type: CardImageDto, nullable: true }) questionImage!: CardImageDto | null;
+  @ApiProperty({ type: CardImageDto, nullable: true }) answerImage!: CardImageDto | null;
   @ApiProperty({ example: 2 }) year!: number;
   @ApiProperty({ type: DeckSubjectDto, isArray: true }) subjects!: DeckSubjectDto[];
   @ApiProperty({ format: 'date-time', description: 'Quando volta ("voltam em 10 min").' })

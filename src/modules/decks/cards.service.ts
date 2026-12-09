@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-code';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CARD_IMAGES_SELECT, CardImagesService } from '../card-images/card-images.service';
 import {
   decodeCursor,
   encodeCursor,
@@ -10,7 +11,7 @@ import {
 } from '../../common/pagination/cursor';
 import { CardStatusService } from './card-status.service';
 import { accessibleDeckWhere } from './deck-access';
-import { CardsFilter, type ListCardsQueryDto } from './dto/cards.dto';
+import { CardsFilter, QUESTION_REQUIRED_MESSAGE, type ListCardsQueryDto } from './dto/cards.dto';
 import type {
   CardItemDto,
   CardListResponseDto,
@@ -36,6 +37,23 @@ const deckNotFound = (): AppException =>
     status: HttpStatus.NOT_FOUND,
   });
 
+const CARD_ITEM_SELECT = {
+  id: true,
+  position: true,
+  question: true,
+  answer: true,
+  ...CARD_IMAGES_SELECT,
+} as const;
+
+/** Card sem texto nem imagem na pergunta. `field` e o caminho do campo no corpo. */
+export const questionRequired = (field = 'question'): AppException =>
+  new AppException({
+    code: ErrorCode.VALIDATION_ERROR,
+    message: 'Dados inválidos.',
+    status: HttpStatus.BAD_REQUEST,
+    fields: { [field]: QUESTION_REQUIRED_MESSAGE },
+  });
+
 const cardNotFound = (): AppException =>
   new AppException({
     code: ErrorCode.CARD_NOT_FOUND,
@@ -48,6 +66,7 @@ export class CardsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cardStatus: CardStatusService,
+    private readonly images: CardImagesService,
   ) {}
 
   async list(
@@ -87,7 +106,7 @@ export class CardsService {
       where: { AND: [base, cursorWhere] },
       orderBy: [{ position: 'asc' }, { id: 'asc' }],
       take,
-      select: { id: true, position: true, question: true, answer: true },
+      select: CARD_ITEM_SELECT,
     });
 
     const hasMore = cards.length > query.limit;
@@ -106,6 +125,7 @@ export class CardsService {
         position: c.position,
         question: c.question,
         answer: c.answer,
+        ...this.images.imagesOf(c),
         status: s.status,
         dueInDays: s.dueInDays,
       };
@@ -126,6 +146,8 @@ export class CardsService {
 
   async create(userId: string, deckId: string, dto: CreateCardDto): Promise<CardItemDto> {
     await this.assertOwnedDeck(userId, deckId);
+    if (!dto.question && !dto.questionImageId) throw questionRequired();
+    await this.images.assertAttachable(userId, [dto.questionImageId, dto.answerImageId]);
     const now = new Date();
 
     const card = await this.prisma.$transaction(async (tx) => {
@@ -141,8 +163,10 @@ export class CardsService {
           question: dto.question,
           answer: dto.answer,
           position: nextPosition,
+          questionImageId: dto.questionImageId ?? null,
+          answerImageId: dto.answerImageId ?? null,
         },
-        select: { id: true, position: true, question: true, answer: true },
+        select: CARD_ITEM_SELECT,
       });
       await tx.deck.update({
         where: { id: deckId },
@@ -156,6 +180,7 @@ export class CardsService {
       position: card.position,
       question: card.question,
       answer: card.answer,
+      ...this.images.imagesOf(card),
       status: 'NEW',
       dueInDays: null,
     };
@@ -175,16 +200,30 @@ export class CardsService {
       throw cardNotFound();
     }
 
+    // A pergunta precisa continuar com texto ou imagem depois da edicao.
+    const nextQuestion = dto.question ?? card.question;
+    const nextQuestionImage =
+      dto.questionImageId === undefined ? card.questionImageId : dto.questionImageId;
+    if (!nextQuestion && !nextQuestionImage) throw questionRequired();
+    const nextAnswerImage =
+      dto.answerImageId === undefined ? card.answerImageId : dto.answerImageId;
+    if (nextQuestionImage && nextQuestionImage === nextAnswerImage) {
+      throw questionRequired('answerImageId');
+    }
+    await this.images.assertAttachable(userId, [dto.questionImageId, dto.answerImageId], [cardId]);
+
     const now = new Date();
     const data: Record<string, unknown> = {};
     if (dto.question !== undefined) data.question = dto.question;
     if (dto.answer !== undefined) data.answer = dto.answer;
+    if (dto.questionImageId !== undefined) data.questionImageId = dto.questionImageId;
+    if (dto.answerImageId !== undefined) data.answerImageId = dto.answerImageId;
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const u = await tx.card.update({
         where: { id: cardId },
         data,
-        select: { id: true, position: true, question: true, answer: true, deckId: true },
+        select: { ...CARD_ITEM_SELECT, deckId: true },
       });
       await tx.deck.update({
         where: { id: u.deckId },
@@ -202,6 +241,7 @@ export class CardsService {
       position: updated.position,
       question: updated.question,
       answer: updated.answer,
+      ...this.images.imagesOf(updated),
       status: status.status,
       dueInDays: status.dueInDays,
     };

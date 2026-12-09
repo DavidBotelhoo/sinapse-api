@@ -1,17 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  MaxLength,
-  Min,
-  MinLength,
-} from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { CardImageDto } from '../../card-images/dto/card-image.dto';
 import type { CardStatus } from '../card-status.service';
+
+/** Pergunta: texto ou imagem (ou os dois). A regra fica no service, que ve as duas. */
+export const QUESTION_REQUIRED_MESSAGE = 'Informe a pergunta ou adicione uma imagem.';
+
+const IMAGE_ID_DESCRIPTION =
+  'Id de POST /card-images. Imagem que esta no lugar sai do card e, solta, e apagada em 24 h.';
 
 export enum CardsFilter {
   ALL = 'all',
@@ -56,6 +53,8 @@ export class CardItemDto {
   @ApiProperty({ example: 1 }) position!: number;
   @ApiProperty() question!: string;
   @ApiProperty() answer!: string;
+  @ApiProperty({ type: CardImageDto, nullable: true }) questionImage!: CardImageDto | null;
+  @ApiProperty({ type: CardImageDto, nullable: true }) answerImage!: CardImageDto | null;
   @ApiProperty({ enum: ['NEW', 'DUE_TODAY', 'OVERDUE', 'SCHEDULED', 'MASTERED'] })
   status!: CardStatus;
   @ApiProperty({ nullable: true, description: 'So quando SCHEDULED.' })
@@ -76,9 +75,8 @@ export class CardListResponseDto {
 }
 
 export class CreateCardDto {
-  @ApiProperty()
+  @ApiProperty({ description: 'Pode ficar vazia se houver questionImageId.' })
   @IsString({ message: 'Informe a pergunta.' })
-  @MinLength(1, { message: 'Informe a pergunta.' })
   @MaxLength(4000)
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   question!: string;
@@ -87,13 +85,22 @@ export class CreateCardDto {
   @IsString({ message: 'Informe a resposta.' })
   @MaxLength(8000)
   answer!: string;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, description: IMAGE_ID_DESCRIPTION })
+  @IsOptional()
+  @IsUUID('4', { message: 'Imagem inválida.' })
+  questionImageId?: string | null;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, description: IMAGE_ID_DESCRIPTION })
+  @IsOptional()
+  @IsUUID('4', { message: 'Imagem inválida.' })
+  answerImageId?: string | null;
 }
 
 export class UpdateCardDto {
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Pode ficar vazia se o card tiver imagem na pergunta.' })
   @IsOptional()
   @IsString({ message: 'Informe a pergunta.' })
-  @MinLength(1, { message: 'Informe a pergunta.' })
   @MaxLength(4000)
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   question?: string;
@@ -103,6 +110,24 @@ export class UpdateCardDto {
   @IsString({ message: 'Informe a resposta.' })
   @MaxLength(8000)
   answer?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description: `${IMAGE_ID_DESCRIPTION} null tira a imagem; ausente, nao muda.`,
+  })
+  @IsOptional()
+  @IsUUID('4', { message: 'Imagem inválida.' })
+  questionImageId?: string | null;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description: `${IMAGE_ID_DESCRIPTION} null tira a imagem; ausente, nao muda.`,
+  })
+  @IsOptional()
+  @IsUUID('4', { message: 'Imagem inválida.' })
+  answerImageId?: string | null;
 }
 
 export class AppendImportDto {

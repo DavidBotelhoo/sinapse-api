@@ -112,7 +112,7 @@ A mesma tela tem três versões.
   - Quatro números: Domínio (%), Para hoje, Novos e Taxa de acerto do deck.
   - Lista de cards: abas Todos, Para hoje, Novos e Dominados, com contagem; busca no deck; "Mostrar respostas" liga e desliga as respostas (para se testar pela lista).
   - Cada card mostra a situação: Revisar hoje, Atrasado, Em N dias, Novo ou Dominado.
-  - O lápis abre a edição ali mesmo (pergunta e resposta), com Salvar, Cancelar e Excluir card.
+  - O lápis abre a edição ali mesmo (pergunta e resposta, cada uma com sua imagem opcional), com Salvar, Cancelar e Excluir card.
   - "Mostrando N de M" e "Carregar mais".
 - **Salvo da comunidade (`/flashcards/[deckId]`):** igual, mas com "por [primeiro nome]" e "N salvaram" no lugar de Privado/Público, e sem edição. O menu tem Remover dos meus flashcards e Denunciar deck.
 - **Prévia da comunidade (`/comunidade/[deckId]`), antes de salvar:**
@@ -120,6 +120,12 @@ A mesma tela tem três versões.
   - Mostra **6 cards** de amostra, sem situação, e o aviso "Prévia com 6 de N cards. Salve o deck para ver e estudar todos".
   - O botão principal é **Salvar deck**. Depois de salvar, a tela vira a versão salva, com todos os cards como Novo e o botão "Estudar agora".
   - O menu tem Denunciar deck.
+
+## Imagens nos cards
+
+- Pergunta e resposta podem ter uma imagem cada (para lâminas de patologia, exames, peças de anatomia). O texto fica em cima e a imagem embaixo, nas duas faces. A pergunta pode ser só a imagem.
+- Em todos os lugares onde se escreve um card (Criar deck, Adicionar mais cards, edição na lista do deck): "Adicionar imagem" abaixo do texto de cada lado, ou colar (Ctrl/⌘ + V) ou arrastar a imagem para o campo. JPG, PNG ou WebP, até 10 MB.
+- No estudo, tocar em qualquer lugar da imagem abre a imagem ampliada (com zoom); o card vira tocando no texto, nas bordas ou em "Mostrar resposta". No verso, a pergunta repetida no topo traz a miniatura da imagem da pergunta.
 
 ## 8. Comunidade
 

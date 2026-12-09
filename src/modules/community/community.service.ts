@@ -22,6 +22,7 @@ import {
   type CommunityDecksQueryDto,
   type CommunityPreviewCardDto,
 } from './dto/community.dto';
+import { CARD_IMAGES_SELECT, CardImagesService } from '../card-images/card-images.service';
 
 // O que pode sair numa resposta da Comunidade. O dono vem so com PUBLIC_OWNER_SELECT
 // (primeiro nome e chave do avatar); nada de sobrenome, email ou outras colunas.
@@ -65,6 +66,7 @@ export class CommunityService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly images: CardImagesService,
   ) {}
 
   async list(userId: string, query: CommunityDecksQueryDto): Promise<CommunityDeckListDto> {
@@ -127,7 +129,7 @@ export class CommunityService {
         where: { deckId: deck.id, deletedAt: null },
         orderBy: [{ position: 'asc' }, { id: 'asc' }],
         take: PREVIEW_CARD_COUNT,
-        select: { id: true, position: true, question: true, answer: true },
+        select: { id: true, position: true, question: true, answer: true, ...CARD_IMAGES_SELECT },
       }),
       this.savedSet(userId, [deck.id]),
     ]);
@@ -135,7 +137,13 @@ export class CommunityService {
     return {
       ...this.toItem(deck, userId, saved.has(deck.id)),
       contentUpdatedAt: deck.contentUpdatedAt.toISOString(),
-      previewCards: previewCards satisfies CommunityPreviewCardDto[],
+      previewCards: previewCards.map((c): CommunityPreviewCardDto => ({
+        id: c.id,
+        position: c.position,
+        question: c.question,
+        answer: c.answer,
+        ...this.images.imagesOf(c),
+      })),
     };
   }
 
