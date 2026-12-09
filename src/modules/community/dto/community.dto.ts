@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { toIntArray, toStringArray, trimString } from '../../../common/validation/query-array';
 import { DeckOwnerDto, DeckSubjectDto } from '../../decks/dto/common.dto';
+import { CardImageDto } from '../../card-images/dto/card-image.dto';
 
 export enum CommunitySort {
   POPULAR = 'popular',
@@ -102,6 +103,8 @@ export class CommunityPreviewCardDto {
   @ApiProperty({ example: 1 }) position!: number;
   @ApiProperty() question!: string;
   @ApiProperty() answer!: string;
+  @ApiProperty({ type: CardImageDto, nullable: true }) questionImage!: CardImageDto | null;
+  @ApiProperty({ type: CardImageDto, nullable: true }) answerImage!: CardImageDto | null;
 }
 
 export class CommunityDeckDetailDto extends CommunityDeckDto {

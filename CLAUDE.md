@@ -38,6 +38,7 @@ src/
     users/                /me, avatar, senha
     catalog/              cursos e matérias
     decks/                decks, cards (edição na página do deck), favoritos, salvos, denúncias
+    card-images/          imagens dos cards: envio, rota /uploads/cards e limpeza das soltas
     community/            listagem pública e prévia de 6 cards
     imports/              upload + processor da fila "imports"
     study/                visão de hoje, sessões (limite e ordem), reviews, FSRS

@@ -10,7 +10,8 @@ Complementa `docs/produto.md` com o que a API precisa saber: modelo de dados, en
 | `Course`, `Subject` | Catálogo: Medicina (6 anos) e as matérias dela. Preparado para outros cursos |
 | `Deck` | Dono, curso, ano, nome, visibilidade (`PRIVATE`/`PUBLIC`), contadores desnormalizados, data da última mudança de conteúdo, ocultação por moderação |
 | `DeckSubject` | Matérias do deck (uma ou mais) |
-| `Card` | Pergunta, resposta, posição |
+| `Card` | Pergunta, resposta, posição e, opcionais, uma imagem na pergunta e uma na resposta (`questionImageId`, `answerImageId`). A pergunta vale com texto, com imagem ou com os dois |
+| `CardImage` | Imagem de card: dona, largura e altura da versão grande. No storage, `cards/<id>.webp` (até 2048px) e `cards/<id>-thumb.webp` (até 320px). Solta (sem card) por mais de 24 h, é apagada |
 | `DeckSave` | Deck da comunidade salvo (aba "Da comunidade") |
 | `DeckFavorite` | Deck favoritado (aba "Favoritos") |
 | `CardState` | Estado FSRS **por usuário e por card**: `due`, estabilidade, dificuldade, repetições… |
@@ -62,9 +63,10 @@ Todos retornam JSON em camelCase, com datas em ISO-8601 UTC e IDs UUID. Listas u
 | `PATCH /decks/:id` | name, year, subjectIds, visibility (só o dono) |
 | `DELETE /decks/:id` | Exclusão lógica (só o dono) |
 | `GET /decks/:id/cards` | `status=all\|due\|new\|mastered`, `q`, `cursor`. Cada card: posição, pergunta, resposta e a situação para o usuário (`NEW`, `DUE_TODAY`, `OVERDUE`, `SCHEDULED` com `dueInDays`, `MASTERED`). Também traz `counts { all, due, new, mastered }` |
-| `POST /decks/:id/cards` | Adicionar card à mão (só o dono) |
+| `POST /card-images` | multipart, JPG/PNG/WebP até 10 MB e 40 MP → WebP sem metadados (até 2048px e miniatura de 320px). Devolve `{ id, url, thumbUrl, width, height }` de uma imagem solta, que vira do card quando ele usa o `id` em `questionImageId`/`answerImageId` (criar card, editar card, `POST /decks`). Exige assinatura ativa; 30 por minuto. Servidas em `/uploads/cards/<arquivo>` (fora do `/v1`), só para quem pode ver o card: a dona (inclusive solta), quem tem o deck e, se o deck está na Comunidade, qualquer pessoa logada |
+| `POST /decks/:id/cards` | Adicionar card à mão (só o dono). Aceita `questionImageId` e `answerImageId` |
 | `POST /decks/:id/imports` | `importId` → acrescenta ao deck os pares de outro arquivo ("Importar mais cards", só o dono) |
-| `PATCH /cards/:id`, `DELETE /cards/:id` | Editar ou remover card (só o dono). Atualiza `contentUpdatedAt` do deck |
+| `PATCH /cards/:id`, `DELETE /cards/:id` | Editar ou remover card (só o dono). Atualiza `contentUpdatedAt` do deck. No PATCH, `questionImageId`/`answerImageId` trocam a imagem e `null` tira; a que sai fica solta |
 | `PUT /decks/:id/favorite`, `DELETE /decks/:id/favorite` | Favoritar |
 | `PUT /decks/:id/save`, `DELETE /decks/:id/save` | Salvar deck da comunidade / "Remover dos meus flashcards" (mantém `saveCount` em dia) |
 | `POST /decks/:id/report` | `reason` (`WRONG_CONTENT`, `COPYRIGHT`, `OFFENSIVE`, `SPAM`, `OTHER`) e `details` opcional. Um por usuário e deck |

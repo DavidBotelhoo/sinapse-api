@@ -28,10 +28,9 @@ const trim = ({ value }: { value: unknown }): unknown =>
 // Um card como ficou na tela de criar deck: escrito a mao ou vindo de um arquivo (e talvez
 // editado). Resposta vazia continua valendo, como nos pares do arquivo sem resposta.
 export class CreateDeckCardDto {
-  @ApiProperty()
+  @ApiProperty({ description: 'Pode ficar vazia se houver questionImageId.' })
   @IsString({ message: 'Informe a pergunta.' })
   @Transform(trim)
-  @MinLength(1, { message: 'Informe a pergunta.' })
   @MaxLength(4000)
   question!: string;
 
@@ -40,6 +39,16 @@ export class CreateDeckCardDto {
   @Transform(trim)
   @MaxLength(8000)
   answer!: string;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, description: 'Id de POST /card-images.' })
+  @IsOptional()
+  @IsUUID('4', { message: 'Imagem inválida.' })
+  questionImageId?: string | null;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, description: 'Id de POST /card-images.' })
+  @IsOptional()
+  @IsUUID('4', { message: 'Imagem inválida.' })
+  answerImageId?: string | null;
 }
 
 export class CreateDeckDto {

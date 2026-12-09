@@ -316,6 +316,8 @@ describe('Comunidade e denuncias (e2e)', () => {
       position: 1,
       question: `Pergunta 1 ${tag}`,
       answer: `Resposta 1 ${tag}`,
+      questionImage: null,
+      answerImage: null,
     });
 
     // Quem nao salvou nao chega nos outros cards por nenhuma porta.

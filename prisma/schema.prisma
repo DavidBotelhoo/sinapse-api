@@ -126,6 +126,7 @@ model User {
   reviewLogs     ReviewLog[]
   studySessions  StudySession[]
   imports        ImportJob[]
+  cardImages     CardImage[]
   subscription   Subscription?
   authSessions   AuthSession[]
   passwordResets PasswordReset[]
@@ -194,20 +195,44 @@ model DeckSubject {
 }
 
 model Card {
-  id        String    @id @default(uuid()) @db.Uuid
-  deckId    String    @db.Uuid
-  question  String
-  answer    String
-  position  Int
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  id              String    @id @default(uuid()) @db.Uuid
+  deckId          String    @db.Uuid
+  question        String // pode ficar vazia quando a pergunta e so a imagem
+  answer          String
+  position        Int
+  // Uma imagem por lado, abaixo do texto. Cada imagem pertence a um card so.
+  questionImageId String?   @unique @db.Uuid
+  answerImageId   String?   @unique @db.Uuid
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
 
-  deck       Deck        @relation(fields: [deckId], references: [id], onDelete: Cascade)
-  states     CardState[]
-  reviewLogs ReviewLog[]
+  deck          Deck        @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  questionImage CardImage?  @relation("CardQuestionImage", fields: [questionImageId], references: [id], onDelete: SetNull)
+  answerImage   CardImage?  @relation("CardAnswerImage", fields: [answerImageId], references: [id], onDelete: SetNull)
+  states        CardState[]
+  reviewLogs    ReviewLog[]
 
   @@index([deckId, position])
+}
+
+// Imagem de um card (pergunta ou resposta). Enviada antes de o card existir (tela de criar
+// deck, editor): fica solta ate um card apontar para ela. Solta por mais de 24 h, a limpeza
+// apaga o registro e os arquivos. No storage: cards/<id>.webp e cards/<id>-thumb.webp.
+model CardImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String   @db.Uuid
+  width     Int // da versao grande (WebP), para a tela reservar o espaco
+  height    Int
+  sizeBytes Int
+  createdAt DateTime @default(now())
+
+  owner      User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  questionOf Card? @relation("CardQuestionImage")
+  answerOf   Card? @relation("CardAnswerImage")
+
+  @@index([ownerId])
+  @@index([createdAt])
 }
 
 // Deck da comunidade salvo pelo usuário (aparece em Flashcards › Da comunidade)

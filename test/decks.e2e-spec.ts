@@ -451,7 +451,9 @@ describe('Decks + Imports flow (e2e)', () => {
       .set('Origin', ORIGIN)
       .send({ ...base, name: 'Branco', cards: [{ question: '   ', answer: 'R' }] });
     expect(blank.status).toBe(400);
-    expect(blank.body.error.fields).toEqual({ 'cards.0.question': 'Informe a pergunta.' });
+    expect(blank.body.error.fields).toEqual({
+      'cards.0.question': 'Informe a pergunta ou adicione uma imagem.',
+    });
     expect(await prisma.deck.count({ where: { ownerId: me.id } })).toBe(2);
   });
 
