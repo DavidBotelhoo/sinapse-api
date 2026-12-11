@@ -112,6 +112,30 @@ const baseSchema = z.object({
   BILLING_TRIAL_DAYS: envInt(z.number().int().min(0).max(90), 7),
   BILLING_GRACE_DAYS: envInt(z.number().int().min(0).max(30), 5),
 
+  // Modo Oral: a IA corrige as respostas pela rubrica. Sem chave, a correcao responde 503
+  // (ORAL_GRADER_UNAVAILABLE) e o resto da API funciona normal.
+  ANTHROPIC_API_KEY: emptyToUndefined(z.string().min(1)),
+  // Corrige todas as respostas (rapido e barato).
+  ORAL_GRADER_MODEL: envString('claude-haiku-5-5'),
+  // Corrige de novo, do zero, so quando o aluno clica "discordo da correcao".
+  ORAL_REVIEW_MODEL: envString('claude-opus-5-5'),
+  // Contestacoes por aluno por dia (no fuso dele). 0 desliga o "discordo".
+  ORAL_DISPUTES_PER_DAY: envInt(z.number().int().min(0).max(100), 5),
+
+  // Voz do professor gerada pelo Google (Chirp 3 HD), guardada no storage e reaproveitada. Sem
+  // credencial, ou com a cota do mês gasta, a rota responde 204 e o web usa a voz do navegador.
+  // Credencial: chave de API restrita ao Text-to-Speech OU o JSON de uma conta de serviço (texto
+  // puro ou em base64). Com as duas, vale a conta de serviço.
+  GOOGLE_TTS_API_KEY: emptyToUndefined(z.string().min(1)),
+  GOOGLE_TTS_CREDENTIALS: emptyToUndefined(z.string().min(1)),
+  // Nome da voz do Chirp 3 HD (masculinas: Charon, Orus, Puck, Fenrir...); o idioma vem de cada fala.
+  ORAL_VOICE: envString('Charon'),
+  // Teto de caracteres enviados ao Google por mês (UTC), somando todo mundo. O Google cobra o que
+  // passar da cota grátis, então fica abaixo dela. 0 desliga a voz do Google.
+  ORAL_VOICE_MONTHLY_CHARS: envInt(z.number().int().min(0), 950_000),
+  // Teto por aluno por mês, para os primeiros do mês não gastarem a cota de todos. 0 = sem teto.
+  ORAL_VOICE_USER_MONTHLY_CHARS: envInt(z.number().int().min(0), 30_000),
+
   // Parametros do FSRS (ts-fsrs). Os padroes sao os da biblioteca; ficam aqui para otimizar depois.
   FSRS_REQUEST_RETENTION: emptyToUndefined(z.coerce.number().gt(0).lt(1)),
   FSRS_MAXIMUM_INTERVAL: emptyToUndefined(z.coerce.number().int().positive()),

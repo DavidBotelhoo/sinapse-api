@@ -7,7 +7,7 @@ import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-code';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { ImportStatus } from '../../generated/prisma/enums';
+import { ImportKind, ImportStatus } from '../../generated/prisma/enums';
 import { detectMimeByMagic, extensionFor } from './extract/text-extractors';
 import { IMPORTS_QUEUE, type ImportsJobData, type ImportsJobName } from './imports.types';
 import type { ImportCreatedDto, ImportDetailDto, ImportPairDto } from './dto/import.dto';
@@ -38,7 +38,12 @@ export class ImportsService {
     private readonly queue: Queue<ImportsJobData, void, ImportsJobName>,
   ) {}
 
-  async create(userId: string, file: Express.Multer.File | undefined): Promise<ImportCreatedDto> {
+  // kind ORAL: arquivo do modo Oral (lido pelo mesmo processor, com outro formato).
+  async create(
+    userId: string,
+    file: Express.Multer.File | undefined,
+    kind: ImportKind = ImportKind.FLASHCARDS,
+  ): Promise<ImportCreatedDto> {
     if (!file) {
       throw new AppException({
         code: ErrorCode.VALIDATION_ERROR,
@@ -70,6 +75,7 @@ export class ImportsService {
         mimeType: mime,
         sizeBytes: file.size,
         status: ImportStatus.PENDING,
+        kind,
       },
     });
 
@@ -88,7 +94,9 @@ export class ImportsService {
   }
 
   async getDetail(userId: string, importId: string): Promise<ImportDetailDto> {
-    const job = await this.prisma.importJob.findFirst({ where: { id: importId, userId } });
+    const job = await this.prisma.importJob.findFirst({
+      where: { id: importId, userId, kind: ImportKind.FLASHCARDS },
+    });
     if (!job) {
       throw new AppException({
         code: ErrorCode.IMPORT_NOT_FOUND,
