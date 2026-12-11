@@ -5,7 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { decodeDateCursor, encodeCursor, invalidCursorError } from '../../common/pagination/cursor';
 import { loadUserTimezone } from '../../common/time/user-timezone';
 import type { Prisma } from '../../generated/prisma/client';
-import { ImportStatus } from '../../generated/prisma/enums';
+import { ImportKind, ImportStatus } from '../../generated/prisma/enums';
 import { resolveUserCourseId } from '../catalog/user-course';
 import { StorageService } from '../storage/storage.service';
 import { CardImagesService } from '../card-images/card-images.service';
@@ -490,7 +490,7 @@ export class DecksService {
     importId: string,
   ): Promise<{ id: string; fileKey: string; pairs: unknown }> {
     const job = await this.prisma.importJob.findFirst({
-      where: { id: importId, userId },
+      where: { id: importId, userId, kind: ImportKind.FLASHCARDS },
       select: { id: true, fileKey: true, pairs: true, status: true },
     });
     if (!job) {

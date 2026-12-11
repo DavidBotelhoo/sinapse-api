@@ -17,6 +17,7 @@ import { StudyModule } from './modules/study/study.module';
 import { StatsModule } from './modules/stats/stats.module';
 import { CommunityModule } from './modules/community/community.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { OralModule } from './modules/oral/oral.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { BillingModule } from './modules/billing/billing.module';
     StatsModule,
     CommunityModule,
     BillingModule,
+    OralModule,
   ],
   controllers: [],
   providers: [],

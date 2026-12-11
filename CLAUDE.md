@@ -40,7 +40,8 @@ src/
     decks/                decks, cards (edição na página do deck), favoritos, salvos, denúncias
     card-images/          imagens dos cards: envio, rota /uploads/cards e limpeza das soltas
     community/            listagem pública e prévia de 6 cards
-    imports/              upload + processor da fila "imports"
+    imports/              upload + processor da fila "imports" (flashcards e arquivos do Oral)
+    oral/                 modo Oral: conjuntos de perguntas, sessões, correção pela IA e domínio por tema
     study/                visão de hoje, sessões (limite e ordem), reviews, FSRS
     stats/                /me/stats e /me/agenda
     billing/              BillingProvider, checkout, portal, webhook, histórico de cobranças
@@ -97,6 +98,10 @@ RUN_MIGRATIONS_ON_START=false                              # so no container: mi
 BILLING_PROVIDER=fake   BILLING_WEBHOOK_SECRET=            # segredo: obrigatório, mínimo 32 caracteres
 BILLING_PRICE_MONTHLY_CENTS=   BILLING_PRICE_YEARLY_CENTS=  # obrigatórios, em centavos (sem padrão no código)
 BILLING_TRIAL_DAYS=7   BILLING_GRACE_DAYS=5                # teste grátis no cadastro; prazo para trocar o cartão
+ANTHROPIC_API_KEY=                                         # modo Oral; sem ela a correcao responde 503
+ORAL_GRADER_MODEL=claude-haiku-5-5   ORAL_REVIEW_MODEL=claude-opus-5-5   ORAL_DISPUTES_PER_DAY=5
+GOOGLE_TTS_CREDENTIALS=   GOOGLE_TTS_API_KEY=            # voz do professor no Oral (JSON da conta de servico, puro ou base64, ou chave); sem elas, voz do navegador
+ORAL_VOICE=Charon   ORAL_VOICE_MONTHLY_CHARS=950000   ORAL_VOICE_USER_MONTHLY_CHARS=30000   # 0 no total desliga a voz da nuvem; 0 por aluno, sem teto
 FSRS_REQUEST_RETENTION=  FSRS_MAXIMUM_INTERVAL=  FSRS_ENABLE_FUZZ=false  FSRS_WEIGHTS=   # opcionais; vazio = padrão do ts-fsrs
 ```
 

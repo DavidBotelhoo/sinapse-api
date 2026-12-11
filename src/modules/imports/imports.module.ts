@@ -7,9 +7,10 @@ import { ImportsCleanupService } from './imports-cleanup.service';
 import { PatternPairExtractor } from './extract/pattern-pair-extractor';
 import { PairExtractor } from './extract/pair-extractor';
 import { IMPORTS_QUEUE } from './imports.types';
+import { OralCoreModule } from '../oral/core/oral-core.module';
 
 @Module({
-  imports: [BullModule.registerQueue({ name: IMPORTS_QUEUE })],
+  imports: [BullModule.registerQueue({ name: IMPORTS_QUEUE }), OralCoreModule],
   controllers: [ImportsController],
   providers: [
     ImportsService,

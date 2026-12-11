@@ -55,6 +55,18 @@ enum ImportStatus {
   CONSUMED
 }
 
+// O que um arquivo importado vira: cards de flashcard ou perguntas do modo Oral.
+enum ImportKind {
+  FLASHCARDS
+  ORAL
+}
+
+// Como o aluno respondeu no Oral (a voz chega transcrita no navegador).
+enum OralAnswerMode {
+  VOICE
+  TEXT
+}
+
 enum SubscriptionPlan {
   MONTHLY
   YEARLY
@@ -132,6 +144,9 @@ model User {
   passwordResets PasswordReset[]
   invoices       Invoice[]
   reports        DeckReport[]    @relation("ReportAuthor")
+  oralSets       OralSet[]
+  oralSessions   OralSession[]
+  oralAttempts   OralAttempt[]
 }
 
 model Course {
@@ -333,7 +348,9 @@ model ImportJob {
   mimeType           String
   sizeBytes          Int
   status             ImportStatus @default(PENDING)
-  pairs              Json? // [{ question, answer | null }]
+  kind               ImportKind   @default(FLASHCARDS)
+  // FLASHCARDS: [{ question, answer | null }]. ORAL: [{ topic, question, answer, points, aiGenerated }]
+  pairs              Json?
   pairsFound         Int?
   pairsMissingAnswer Int?
   error              String?
@@ -441,4 +458,107 @@ model DeckReport {
 
   @@unique([deckId, reporterId])
   @@index([status, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Modo Oral: o professor pergunta, o aluno responde por voz ou texto e a IA corrige pela
+// rubrica (pontos-chave). Separado dos flashcards: não usa decks e não mexe no FSRS.
+// ---------------------------------------------------------------------------
+
+// O idioma das perguntas de um conjunto, que pode não ser o do app: o professor lê a pergunta e
+// comenta nele.
+enum OralLanguage {
+  PT_BR
+  ES_AR
+  EN
+}
+
+// Um conjunto de perguntas enviado num arquivo próprio do oral.
+model OralSet {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  title     String
+  language  OralLanguage? // null: não deu para detectar (ou conjunto de antes da coluna)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questions OralQuestion[]
+  sessions  OralSession[]
+
+  @@index([userId, createdAt])
+}
+
+model OralQuestion {
+  id          String   @id @default(uuid()) @db.Uuid
+  setId       String   @db.Uuid
+  position    Int
+  topic       String? // "Tema:" do arquivo; null = sem tema
+  question    String // como o professor fala
+  answer      String // resposta de referência
+  points      Json // string[]: os pontos-chave da rubrica
+  aiGenerated Boolean  @default(false) // resposta ou pontos escritos pela IA (revisar)
+  createdAt   DateTime @default(now())
+
+  set      OralSet       @relation(fields: [setId], references: [id], onDelete: Cascade)
+  attempts OralAttempt[]
+
+  @@unique([setId, position])
+  @@index([setId, topic])
+}
+
+// Uma rodada de perguntas: um tema escolhido ou todos (topic null = "que o professor sorteie").
+model OralSession {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  setId       String    @db.Uuid
+  topic       String?
+  questionIds String[]  @db.Uuid // ordem sorteada
+  createdAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  set      OralSet       @relation(fields: [setId], references: [id], onDelete: Cascade)
+  attempts OralAttempt[]
+
+  @@index([userId, createdAt])
+}
+
+// A resposta a uma pergunta e a correção. Contestada ("discordo"), o modelo de revisão corrige
+// de novo, do zero, e a nota dele passa a valer.
+model OralAttempt {
+  id          String         @id @default(uuid()) @db.Uuid
+  userId      String         @db.Uuid
+  sessionId   String         @db.Uuid
+  questionId  String         @db.Uuid
+  mode        OralAnswerMode
+  transcript  String
+  score       Float // 0..1, da primeira correção
+  grading     Json // JSON da correção (pontos, erros, feedback, repergunta)
+  model       String
+  disputedAt  DateTime?
+  reviewScore Float?
+  review      Json?
+  reviewModel String?
+  createdAt   DateTime       @default(now())
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session  OralSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question OralQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, questionId])
+  @@index([userId, questionId, createdAt])
+  @@index([userId, disputedAt])
+}
+
+// Caracteres enviados ao Google para gerar a voz do professor, por mês (UTC, "2026-12"). scope é
+// "all" (o total, comparado com a cota grátis) ou o id do aluno (o teto de cada um). O áudio que
+// já está no storage não passa por aqui.
+model OralSpeechUsage {
+  scope     String
+  month     String
+  chars     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([scope, month])
 }

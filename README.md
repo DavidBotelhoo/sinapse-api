@@ -54,6 +54,15 @@ A API valida tudo na inicialização (`src/config/env.ts`) e não sobe se faltar
 | `BILLING_PRICE_MONTHLY_CENTS`, `BILLING_PRICE_YEARLY_CENTS` | obrigatórias | Preços em centavos |
 | `BILLING_TRIAL_DAYS` | `7` | Dias de teste grátis no cadastro |
 | `BILLING_GRACE_DAYS` | `5` | Prazo para trocar o cartão depois de um pagamento recusado |
+| `ANTHROPIC_API_KEY` | vazia | Modo Oral: correção das respostas pela IA. Sem ela, corrigir responde 503 e o resto da API funciona |
+| `ORAL_GRADER_MODEL` | `claude-haiku-5-5` | Modelo que corrige todas as respostas e completa as perguntas importadas sem resposta ou sem pontos |
+| `ORAL_REVIEW_MODEL` | `claude-opus-5-5` | Modelo que corrige de novo quando o aluno clica em "Discordo da correção" |
+| `ORAL_DISPUTES_PER_DAY` | `5` | Revisões por aluno por dia. `0` desliga o "Discordo" |
+| `GOOGLE_TTS_CREDENTIALS` | vazia | Voz do professor: o JSON da conta de serviço do Google Cloud (API Text-to-Speech ligada), puro ou em base64. Sem credencial, vale a voz do navegador |
+| `GOOGLE_TTS_API_KEY` | vazia | Alternativa à conta de serviço: chave de API restrita ao Text-to-Speech. Com as duas, vale a conta de serviço |
+| `ORAL_VOICE` | `Charon` | Nome da voz do Chirp 3 HD |
+| `ORAL_VOICE_MONTHLY_CHARS` | `950000` | Teto de caracteres enviados ao Google por mês, somando todo mundo. `0` desliga a voz do Google |
+| `ORAL_VOICE_USER_MONTHLY_CHARS` | `30000` | O mesmo teto, por aluno. `0` = sem teto por aluno |
 | `FSRS_REQUEST_RETENTION`, `FSRS_MAXIMUM_INTERVAL`, `FSRS_ENABLE_FUZZ`, `FSRS_WEIGHTS` | padrão do ts-fsrs | Parâmetros da repetição espaçada |
 
 **Arquivos:** fotos de perfil (`avatars/`) e arquivos importados (`imports/`, PDF/Word, apagados quando viram cards ou depois de 24 h). Com `STORAGE_DRIVER=local` ficam na pasta `uploads/`, o que só serve para desenvolvimento ou uma única instância com disco que não se apaga a cada deploy. Em produção use `STORAGE_DRIVER=s3`:
@@ -122,6 +131,8 @@ O seed só faz upsert do curso e das matérias, então pode rodar todo deploy. S
 | `SMTP_URL`, `MAIL_FROM` | Do provedor de email. A API não sobe em produção com o remetente de exemplo nem com SMTP em `localhost` |
 | `REDIS_URL` | `rediss://...` (com TLS) nos gerenciados, como a Upstash |
 | `RUN_MIGRATIONS_ON_START` | `true` só sem etapa de release e com uma instância (veja acima) |
+| `ANTHROPIC_API_KEY` | Uma chave só para produção, com limite de gasto definido no painel da Anthropic: a API limita as correções por minuto, não por dia nem por mês |
+| `GOOGLE_TTS_CREDENTIALS` | O JSON da conta de serviço em base64 (uma linha só, sem aspas). O log avisa ao subir se ela faltar ou estiver inválida |
 | `BILLING_PRICE_*` | Preços reais. `BILLING_PROVIDER=fake` não cobra ninguém: só lance com o gateway de verdade |
 
 **Filas e Redis cobrado por comando:** parados, os workers só consultam o Redis a cada 5 min e conferem jobs travados a cada 10 min (`src/common/queue/worker-options.ts`); um job novo continua sendo pego na hora. A limpeza das importações expiradas roda num timer da própria API (1 min depois de subir e depois de hora em hora), e não como job agendado do BullMQ, que obrigaria o worker a consultar o Redis a cada 10 s. Medido com a API ligada o mês inteiro e sem uso: perto de 150 mil comandos por mês, contando os de dentro dos scripts do BullMQ (a Upstash cobra cada um). Antes passava de 6 milhões.

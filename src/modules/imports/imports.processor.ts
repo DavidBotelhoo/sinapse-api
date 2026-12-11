@@ -4,7 +4,8 @@ import type { Job } from 'bullmq';
 import { IDLE_FRIENDLY_WORKER_OPTIONS } from '../../common/queue/worker-options';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { ImportStatus } from '../../generated/prisma/enums';
+import { ImportKind, ImportStatus } from '../../generated/prisma/enums';
+import { OralImportExtractor, needsReview } from '../oral/core/oral-import-extractor';
 import { extractText, type SupportedMime } from './extract/text-extractors';
 import { PatternPairExtractor } from './extract/pattern-pair-extractor';
 import { ImportsCleanupService } from './imports-cleanup.service';
@@ -24,6 +25,7 @@ export class ImportsProcessor extends WorkerHost {
     private readonly storage: StorageService,
     private readonly extractor: PatternPairExtractor,
     private readonly cleanup: ImportsCleanupService,
+    private readonly oral: OralImportExtractor,
   ) {
     super();
   }
@@ -60,9 +62,11 @@ export class ImportsProcessor extends WorkerHost {
     try {
       const buffer = await this.storage.getObject(record.fileKey);
       const text = await extractText(buffer, record.mimeType as SupportedMime);
-      const pairs = await this.extractor.extract(text);
-      const pairsFound = pairs.length;
-      const pairsMissingAnswer = pairs.filter((p) => p.answer === null).length;
+      // Oral: pairsMissingAnswer conta as perguntas para revisar (incompletas ou escritas pela IA).
+      const { pairs, pairsFound, pairsMissingAnswer } =
+        record.kind === ImportKind.ORAL
+          ? await this.extractOral(text)
+          : await this.extractFlashcards(text);
 
       await this.prisma.importJob.update({
         where: { id: importJobId },
@@ -85,5 +89,23 @@ export class ImportsProcessor extends WorkerHost {
       });
       throw err;
     }
+  }
+
+  private async extractFlashcards(text: string) {
+    const pairs = await this.extractor.extract(text);
+    return {
+      pairs,
+      pairsFound: pairs.length,
+      pairsMissingAnswer: pairs.filter((p) => p.answer === null).length,
+    };
+  }
+
+  private async extractOral(text: string) {
+    const pairs = await this.oral.extract(text);
+    return {
+      pairs,
+      pairsFound: pairs.length,
+      pairsMissingAnswer: pairs.filter(needsReview).length,
+    };
   }
 }

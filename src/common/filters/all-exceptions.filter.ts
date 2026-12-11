@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { AppException } from '../errors/app.exception';
 import { ErrorCode } from '../errors/error-code';
 
 interface ErrorBody {
@@ -74,12 +75,15 @@ export function mapException(exception: unknown): { status: number; body: ErrorB
     return { status: HttpStatus.INTERNAL_SERVER_ERROR, body: UNEXPECTED };
   }
   const status = exception.getStatus();
+  // 5xx de biblioteca esconde os detalhes; AppException 5xx (ex. ORAL_GRADER_UNAVAILABLE) já
+  // traz código e mensagem escritos para o usuário.
+  if (status >= 500 && !(exception instanceof AppException)) {
+    return { status, body: UNEXPECTED };
+  }
   return { status, body: bodyFromHttpException(status, exception.getResponse()) };
 }
 
 function bodyFromHttpException(status: number, payload: string | object): ErrorBody {
-  if (status >= 500) return UNEXPECTED;
-
   // Payload de AppException: { error: { code, message, fields? } }
   if (typeof payload === 'object' && 'error' in payload) {
     const inner = payload.error;

@@ -4,6 +4,7 @@ import {
   NotFoundException,
   PayloadTooLargeException,
   ParseUUIDPipe,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ThrottlerException } from '@nestjs/throttler';
 import { AppException } from '../errors/app.exception';
@@ -70,6 +71,25 @@ describe('mapException', () => {
       expect(mapException(err)).toEqual({ status, body: { code, message } });
     },
   );
+
+  it('AppException 5xx mantem codigo e mensagem (escritos para o usuario)', () => {
+    const err = new AppException({
+      code: 'ORAL_GRADER_UNAVAILABLE',
+      message: 'Não conseguimos corrigir agora.',
+      status: 503,
+    });
+    expect(mapException(err)).toEqual({
+      status: 503,
+      body: { code: 'ORAL_GRADER_UNAVAILABLE', message: 'Não conseguimos corrigir agora.' },
+    });
+  });
+
+  it('5xx do Nest ou de biblioteca esconde os detalhes', () => {
+    expect(mapException(new ServiceUnavailableException('redis caiu em 10.0.0.3'))).toEqual({
+      status: 503,
+      body: { code: 'INTERNAL_ERROR', message: 'Erro inesperado.' },
+    });
+  });
 
   it('erro que nao e HTTP vira 500 sem detalhes', () => {
     expect(mapException(new Error('senha do banco: xyz'))).toEqual({
